@@ -1,12 +1,12 @@
 :root {
-    /* Color Palette - Purple Gradient Theme */
-    --primary-color: #6c5ce7;
-    --primary-hover: #5649d1;
-    --secondary-color: #a29bfe;
-    --accent-color: #00cec9;
-    --success-color: #00b894;
-    --error-color: #ff7675;
-    --warning-color: #fdcb6e;
+    /* Color Palette - Sunset + Ocean Theme */
+    --primary-color: #0f766e;
+    --primary-hover: #115e59;
+    --secondary-color: #f97316;
+    --accent-color: #0ea5e9;
+    --success-color: #16a34a;
+    --error-color: #dc2626;
+    --warning-color: #d97706;
     
     /* Light Mode */
     --background-color: #f8f9fd;
@@ -42,16 +42,16 @@
 }
 
 .dark-mode {
-  --primary-color: #B98EFF;
-  --primary-hover: #8E54E9;
-  --secondary-color: #4B6CB7;
-  --accent-color: #8E54E9;
-  --background-color: #1a1b2e;
-  --card-background: #2a2e4d;
-  --text-color: #eaeaff;
-  --text-muted: #b2becd;
+  --primary-color: #2dd4bf;
+  --primary-hover: #14b8a6;
+  --secondary-color: #fb923c;
+  --accent-color: #38bdf8;
+  --background-color: #0f172a;
+  --card-background: #111827;
+  --text-color: #e2e8f0;
+  --text-muted: #94a3b8;
   --border-color: rgba(255, 255, 255, 0.08);
-  --highlight-color: rgba(185, 142, 255, 0.2);
+  --highlight-color: rgba(56, 189, 248, 0.2);
   --shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
   --hover-shadow: 0 15px 35px rgba(0, 0, 0, 0.3);
   --card-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);

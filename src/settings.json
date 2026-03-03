@@ -1,15 +1,30 @@
 {
-  "name": "The-Legacy-Code-API",
+  "name": "MelodyApi",
   "version": "v1.0.0",
-  "description": "API simple y fácil de usar.",
-  "bannerImage": "/src/banner.jpg",
+  "description": "API personalizada de Melodia con endpoints listos para usar.",
+  "bannerImage": "https://files.catbox.moe/6w9n9x.jpg",
   "header": {
     "status": "Online!"
   },
   "apiSettings": {
-    "creator": "ᴛʜᴇᴅᴇᴠɪʟ ⁺⁵⁰¹/⁽ᶜᵘᵉʳᵛᵒᴼᶠᶜ⁴⁰⁴⁾", 
-    "apikey": ["Hang-Api"]
+    "creator": "MelodyApi",
+    "apikey": ["MelodyApi"]
   },
+  "links": [
+    {
+      "name": "GitHub",
+      "url": "https://github.com/melodiabl/MelodiaAPI"
+    },
+    {
+      "name": "Owner",
+      "url": "https://github.com/melodiabl"
+    }
+  ],
+  "snoopyImages": [
+    "https://files.catbox.moe/6w9n9x.jpg",
+    "https://files.catbox.moe/n5r9pu.jpg",
+    "https://files.catbox.moe/d8m3ks.jpg"
+  ],
   "categories": [
     {
       "name": "AI (Inteligencia artificial)",
@@ -450,6 +465,12 @@
           "desc": "Random pap ayang",
           "path": "/random/papayang", 
           "status": "ready"
+        },
+        {
+          "name": "Snoopy",
+          "desc": "Random foto Snoopy desde Catbox",
+          "path": "/random/snoopy",
+          "status": "ready"
         }           
       ]
     },
@@ -578,6 +599,18 @@
           "name": "Text to qr",
           "desc": "Text To Qr Code",
           "path": "/tools/txt2qr?text=", 
+          "status": "ready"
+        },
+        {
+          "name": "Base64",
+          "desc": "Encode o decode texto en Base64",
+          "path": "/tools/base64?text=&mode=encode",
+          "status": "ready"
+        },
+        {
+          "name": "UUID",
+          "desc": "Genera un UUID v4",
+          "path": "/tools/uuid",
           "status": "ready"
         }, 
           {

@@ -213,10 +213,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         
         // Set page content from settings with fallbacks
         const currentYear = new Date().getFullYear();
-        setContent('page', 'textContent', settings.name, "Hang-Api");
-        setContent('wm', 'textContent', `© ${currentYear} ${settings.apiSettings?.creator || 'Hang-GTS'}. All rights reserved.`);
-        setContent('header', 'textContent', settings.name, "Hang-Api");
-        setContent('name', 'textContent', settings.name, "Hang-Api");
+        setContent('page', 'textContent', settings.name, "MelodyApi");
+        setContent('wm', 'textContent', `© ${currentYear} ${settings.apiSettings?.creator || 'Melodia'}. All rights reserved.`);
+        setContent('header', 'textContent', settings.name, "MelodyApi");
+        setContent('name', 'textContent', settings.name, "MelodyApi");
         setContent('sideNavName', 'textContent', settings.name || "API");
         setContent('version', 'textContent', settings.version, "v1.0");
         setContent('versionHeader', 'textContent', settings.header?.status, "Active!");
@@ -265,6 +265,30 @@ document.addEventListener('DOMContentLoaded', async () => {
                 
                 apiLinksContainer.appendChild(link);
             });
+        }
+
+        // Render Snoopy gallery cards (Catbox)
+        const snoopyGallery = document.getElementById('snoopyGallery');
+        if (snoopyGallery) {
+            const images = Array.isArray(settings.snoopyImages) ? settings.snoopyImages : [];
+            snoopyGallery.innerHTML = '';
+
+            if (!images.length) {
+                snoopyGallery.innerHTML = '<p class="text-slate-600">No hay imagenes de Snoopy configuradas en <code>snoopyImages</code>.</p>';
+            } else {
+                images.forEach((image, index) => {
+                    const card = document.createElement('article');
+                    card.className = 'rounded-2xl overflow-hidden bg-white/80 backdrop-blur border border-white/70 shadow-md';
+                    card.innerHTML = `
+                        <img src="${image}" alt="Snoopy ${index + 1}" class="w-full h-56 object-cover" loading="lazy" />
+                        <div class="p-4 flex items-center justify-between">
+                            <p class="text-sm font-semibold text-slate-700 m-0">Snoopy #${index + 1}</p>
+                            <a href="${image}" target="_blank" rel="noopener noreferrer" class="text-xs px-3 py-1 rounded-full bg-slate-900 text-white">Open</a>
+                        </div>
+                    `;
+                    snoopyGallery.appendChild(card);
+                });
+            }
         }
 
         // Create API content with enhanced UI and animations
