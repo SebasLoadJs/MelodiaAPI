@@ -1,6 +1,7 @@
 const axios = require('axios');
 const qs = require('qs');
 const cheerio = require('cheerio');
+const { getDirectUrl, getInfo } = require('../../lib/ytdlp');
 
 async function igdl(url) {
     const data = qs.stringify({
@@ -61,13 +62,36 @@ module.exports = function (app) {
 app.get('/download/instagram', async (req, res) => {
        const { url } = req.query
         try {
-            const results = await igdl(url);
-            res.status(200).json({
-                status: true,
-                result: results
-            });
+            if (!url) {
+                return res.status(400).json({ status: false, error: 'Parametro "url" es requerido.' });
+            }
+
+            // Prefer yt-dlp, fallback to instanavigation scraper.
+            try {
+                const info = await getInfo(url);
+                const direct = await getDirectUrl(url, 'best[acodec!=none][vcodec!=none]/best');
+                return res.status(200).json({
+                    status: true,
+                    result: {
+                        title: info.title || null,
+                        thumbnail: info.thumbnail || null,
+                        url: direct,
+                        extractor: info.extractor || info.ie_key || 'yt-dlp'
+                    }
+                });
+            } catch (e) {
+                const results = await igdl(url);
+                return res.status(200).json({
+                    status: true,
+                    result: results
+                });
+            }
         } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
+            if (res.headersSent) return;
+            res.status(500).json({
+                status: false,
+                error: error.message
+            });
         }
 });
 }

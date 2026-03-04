@@ -1,5 +1,20 @@
 const axios = require('axios')
 const fetch = require('node-fetch')
+const { getDirectAudioUrl, getDirectVideoUrl, getInfo } = require('../../lib/ytdlp')
+
+async function resolveRedirectOnce(url) {
+    try {
+        const res = await axios.get(url, {
+            maxRedirects: 0,
+            timeout: 12000,
+            validateStatus: (s) => s >= 200 && s < 400
+        })
+        const loc = res && res.headers ? (res.headers.location || res.headers.Location) : null
+        return loc || url
+    } catch {
+        return url
+    }
+}
 
 async function ytmp3(url) {
     const headers = {
@@ -37,7 +52,7 @@ async function ytmp3(url) {
         }
 
         return {
-            url: convert.downloadURL,
+            url: await resolveRedirectOnce(convert.downloadURL),
             title: info.title
         };
     } catch (error) {
@@ -68,7 +83,7 @@ async function ytmp4(url) {
         const id = url.match(/(?:youtu\.be\/|youtube\.com\/(?:.*v=|.*\/|.*embed\/))([^&?/]+)/)?.[1];
         if (!id) throw new Error("Gagal mengambil ID video.");
 
-        let format = 'mp3';
+        let format = 'mp4';
         let convertURL = `${init.convertURL}&v=${id}&f=${format}&_=${Math.random()}`;
 
         const converts = await fetch(convertURL, { headers });
@@ -83,7 +98,7 @@ async function ytmp4(url) {
         }
 
         return {
-            url: convert.downloadURL,
+            url: await resolveRedirectOnce(convert.downloadURL),
             title: info.title
         };
     } catch (error) {
@@ -96,26 +111,44 @@ module.exports = function (app) {
 app.get('/download/ytmp3', async (req, res) => {
        const { url } = req.query
         try {
-            const results = await ytmp3(url);
-            res.status(200).json({
-                status: true,
-                result: results.url
-            });
+            try {
+                const directUrl = await getDirectAudioUrl(url)
+                return res.status(200).json({
+                    status: true,
+                    result: directUrl,
+                    source: 'yt-dlp'
+                })
+            } catch (_) {
+                const results = await ytmp3(url);
+                return res.status(200).json({
+                    status: true,
+                    result: results && results.url ? results.url : null
+                });
+            }
         } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
+            res.status(500).json({ status: false, error: error.message });
         }
 });
 
 app.get('/download/ytmp4', async (req, res) => {
        const { url } = req.query
         try {
-            const results = await ytmp4(url);
-            res.status(200).json({
-                status: true,
-                result: results.url
-            });
+            try {
+                const directUrl = await getDirectVideoUrl(url)
+                return res.status(200).json({
+                    status: true,
+                    result: directUrl,
+                    source: 'yt-dlp'
+                })
+            } catch (_) {
+                const results = await ytmp4(url);
+                return res.status(200).json({
+                    status: true,
+                    result: results && results.url ? results.url : null
+                });
+            }
         } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
+            res.status(500).json({ status: false, error: error.message });
         }
 });
 }

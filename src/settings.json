@@ -76,15 +76,15 @@
             "text": "Ingrese una pregunta o texto"
           }
         },
-       {
-         "name": "QWEN AI PRO",
-         "desc": "Modelo: qwen-max-último.",
-         "path": "/ai/qwen-max?apikey=&text=&prompt=",
-         "status": "ready",
-         "params": {
-         "text": "Texto o comandos para IA (obligatorio)"
-       }
-     },
+        {
+          "name": "QWEN AI PRO",
+          "desc": "Modelo: qwen-max-último.",
+          "path": "/ai/qwen-max?text=&prompt=",
+          "status": "ready",
+          "params": {
+          "text": "Texto o comandos para IA (obligatorio)"
+        }
+      },
         {
           "name": "VeniceAi",
           "desc": "Venice AI",
@@ -420,16 +420,16 @@
         {
           "name": "Create Payment",
           "desc": "Create qris payment", 
-          "path": "/orderkuota/createpayment?apikey=&amount=&codeqr=", 
+          "path": "/orderkuota/createpayment?amount=&codeqr=", 
           "status": "ready",
-          "innerDesc": "Buy apikey >> wa.me/5016613065"
+          "innerDesc": ""
         },
         {
           "name": "Cek Status",
           "desc": "Cek status payment", 
-          "path": "/orderkuota/cekstatus?apikey=&merchant=&keyorkut=", 
+          "path": "/orderkuota/cekstatus?merchant=&keyorkut=", 
           "status": "ready",
-          "innerDesc": "Buy apikey >> wa.me/5016613065"          
+          "innerDesc": ""          
         }
       ]
     },
@@ -470,6 +470,12 @@
           "name": "Snoopy",
           "desc": "Random foto Snoopy desde Catbox",
           "path": "/random/snoopy",
+          "status": "ready"
+        },
+        {
+          "name": "Random Fact",
+          "desc": "Dato aleatorio interesante",
+          "path": "/random/fact",
           "status": "ready"
         }           
       ]
@@ -605,6 +611,24 @@
           "name": "Base64",
           "desc": "Encode o decode texto en Base64",
           "path": "/tools/base64?text=&mode=encode",
+          "status": "ready"
+        },
+        {
+          "name": "Hash",
+          "desc": "Genera hash de texto",
+          "path": "/tools/hash?text=&algo=sha256",
+          "status": "ready"
+        },
+        {
+          "name": "URL Codec",
+          "desc": "Encode o decode URL",
+          "path": "/tools/urlcodec?text=&mode=encode",
+          "status": "ready"
+        },
+        {
+          "name": "Slugify",
+          "desc": "Convierte texto a slug",
+          "path": "/tools/slugify?text=",
           "status": "ready"
         },
         {

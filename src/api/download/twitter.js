@@ -1,5 +1,6 @@
 const axios = require("axios")
 const cheerio = require("cheerio")
+const { getDirectUrl, getInfo } = require('../../lib/ytdlp');
 
 async function downloadFromTwitter(id) {
     try {
@@ -66,13 +67,38 @@ module.exports = function (app) {
 app.get('/download/twitter', async (req, res) => {
        const { url } = req.query
         try {
-            const results = await downloadFromTwitter(url);
-            res.status(200).json({
-                status: true,
-                result: results.downloads
-            });
+            if (!url) {
+                return res.status(400).json({ status: false, error: 'Parametro "url" es requerido.' });
+            }
+
+            // Prefer yt-dlp (more stable across sites), fallback to ssstwitter scraper.
+            try {
+                const info = await getInfo(url);
+                const direct = await getDirectUrl(url, 'best[acodec!=none][vcodec!=none]/best');
+                return res.status(200).json({
+                    status: true,
+                    result: {
+                        title: info.title || null,
+                        thumbnail: info.thumbnail || null,
+                        url: direct,
+                        extractor: info.extractor || info.ie_key || 'yt-dlp'
+                    }
+                });
+            } catch (e) {
+                const results = await downloadFromTwitter(url);
+                if (!results || !Array.isArray(results.downloads) || results.downloads.length === 0) {
+                    throw e;
+                }
+                return res.status(200).json({
+                    status: true,
+                    result: results.downloads
+                });
+            }
         } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
+            res.status(500).json({
+                status: false,
+                error: error.message
+            });
         }
 });
 }

@@ -1,4 +1,5 @@
 const fetch = require("node-fetch");
+const { getDirectUrl, getInfo: ytdlpGetInfo } = require('../../lib/ytdlp');
 
 const BASE_URL = "https://9xbuddy.com/";
 const URL_TOKEN = "https://ab1.9xbud.com/token";
@@ -263,26 +264,68 @@ module.exports = function (app) {
 app.get('/download/9xbuddy', async (req, res) => {
        const { url } = req.query
         try {
-            const results = await Buddy(url)
-            res.status(200).json({
+            if (!url) {
+              return res.status(400).json({ status: false, error: 'Parametro "url" es requerido.' });
+            }
+
+            // Prefer yt-dlp, fallback to 9xbuddy flow.
+            try {
+              const info = await ytdlpGetInfo(url);
+              const direct = await getDirectUrl(url, 'best[acodec!=none][vcodec!=none]/best');
+              return res.status(200).json({
                 status: true,
-                result: results.response.formats
-            })
+                result: {
+                  title: info.title || null,
+                  thumbnail: info.thumbnail || null,
+                  url: direct,
+                  extractor: info.extractor || info.ie_key || 'yt-dlp'
+                }
+              });
+            } catch {
+              const results = await Buddy(url);
+              const formats = results && results.response && Array.isArray(results.response.formats) ? results.response.formats : [];
+              if (formats.length === 0) throw new Error('No se pudo extraer el contenido con 9xbuddy.');
+              return res.status(200).json({
+                status: true,
+                result: formats
+              });
+            }
         } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
+            res.status(500).json({ status: false, error: error.message });
         }
 })
 
 app.get('/download/doodstream', async (req, res) => {
        const { url } = req.query
         try {
-            const results = await Buddy(url)
-            res.status(200).json({
+            if (!url) {
+              return res.status(400).json({ status: false, error: 'Parametro "url" es requerido.' });
+            }
+
+            // Prefer yt-dlp, fallback to 9xbuddy flow.
+            try {
+              const info = await ytdlpGetInfo(url);
+              const direct = await getDirectUrl(url, 'best[acodec!=none][vcodec!=none]/best');
+              return res.status(200).json({
                 status: true,
-                result: results.response.gif.url
-            })
+                result: {
+                  title: info.title || null,
+                  thumbnail: info.thumbnail || null,
+                  url: direct,
+                  extractor: info.extractor || info.ie_key || 'yt-dlp'
+                }
+              });
+            } catch {
+              const results = await Buddy(url);
+              const gifUrl = results && results.response && results.response.gif && results.response.gif.url;
+              if (!gifUrl) throw new Error('No se pudo extraer el contenido de Doodstream.');
+              return res.status(200).json({
+                status: true,
+                result: gifUrl
+              });
+            }
         } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
+            res.status(500).json({ status: false, error: error.message });
         }
 })
 }

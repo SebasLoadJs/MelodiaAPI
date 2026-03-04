@@ -1,20 +1,35 @@
-function encodeEmoji(emoji) {
-return [...emoji].map(char => char.codePointAt(0).toString(16)).join('');
+function emojiToTwemojiCode(emoji) {
+  return [...emoji]
+    .map((ch) => ch.codePointAt(0).toString(16))
+    .join('-');
 }
 
-module.exports = function(app) {
-app.get('/tools/emojitogif', async (req, res) => {
-const { emoji } = req.query
-const unik = await encodeEmoji(emoji)
-const image = await getBuffer(`https://fonts.gstatic.com/s/e/notoemoji/latest/${unik}/512.webp`)
-        try {
-            res.writeHead(200, {
-                'Content-Type': 'image/png',
-                'Content-Length': image.length,
-            });
-            res.end(image);
-        } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
-        }
-});
-}
+module.exports = function (app) {
+  app.get('/tools/emojitogif', async (req, res) => {
+    try {
+      const emoji = String(req.query.emoji || '').trim();
+      if (!emoji) {
+        return res.status(400).json({
+          status: false,
+          error: 'Parametro "emoji" es requerido.'
+        });
+      }
+
+      // No apikey: use Twemoji PNG assets.
+      const code = emojiToTwemojiCode(emoji);
+      const url = `https://raw.githubusercontent.com/twitter/twemoji/master/assets/72x72/${code}.png`;
+      const image = await getBuffer(url);
+
+      res.writeHead(200, {
+        'Content-Type': 'image/png',
+        'Content-Length': image.length
+      });
+      res.end(image);
+    } catch (error) {
+      res.status(500).json({
+        status: false,
+        error: error.message
+      });
+    }
+  });
+};

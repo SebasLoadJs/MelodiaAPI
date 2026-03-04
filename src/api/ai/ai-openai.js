@@ -14,29 +14,29 @@ const client = new Groq({
 
 async function groq(teks, prompt = `sekarang kamu adalah ai yang siap membantu & menjawab pertanyaan dan selalu gunakan bahasa Indonesia saat menjawab`) {
 try {
-  const chatCompletion = await client.chat.completions
-    .create({
-      messages: [
-        { role: 'system', content: prompt },
-        { role: 'user', content: teks }
-      ],
-      model: 'compound-beta',
-    })
-    .catch(async (err) => {
-      if (err instanceof Groq.APIError) {
-        console.log(err.status);
-        console.log(err.name);
-        console.log(err.headers);
-      } else {
-        throw err;
-      }
-    })
-    
-    return chatCompletion.choices[0].message.content
-  
-  } catch (e) {
-  console.log(e)
+  const chatCompletion = await client.chat.completions.create({
+    messages: [
+      { role: 'system', content: prompt },
+      { role: 'user', content: teks }
+    ],
+    model: 'compound-beta'
+  });
+
+  const content = chatCompletion && chatCompletion.choices && chatCompletion.choices[0] && chatCompletion.choices[0].message
+    ? chatCompletion.choices[0].message.content
+    : null;
+
+  if (!content) {
+    throw new Error('Provider tidak mengembalikan jawaban.');
   }
+
+  return content;
+} catch (e) {
+  if (e instanceof Groq.APIError) {
+    throw new Error(`Groq API error ${e.status || ''}`.trim());
+  }
+  throw e;
+}
 }
 
 app.get('/ai/openai', async (req, res) => {
@@ -51,6 +51,7 @@ app.get('/ai/openai', async (req, res) => {
                 result: result
             });
         } catch (error) {
+            if (res.headersSent) return;
             res.status(500).json({ status: false, error: error.message });
         }
     });

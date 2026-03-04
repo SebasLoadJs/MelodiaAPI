@@ -1,5 +1,6 @@
 const axios = require('axios');
 const cheerio = require('cheerio');
+const { getDirectUrl, getInfo } = require('../../lib/ytdlp');
 
 async function capcutdl(url) {
     try {
@@ -41,13 +42,33 @@ module.exports = function (app) {
 app.get('/download/capcut', async (req, res) => {
        const { url } = req.query
         try {
-            const results = await capcutdl(url);
-            res.status(200).json({
+            if (!url) {
+              return res.status(400).json({ status: false, error: 'Parametro "url" es requerido.' });
+            }
+
+            // Prefer yt-dlp (generic), fallback to page scraping.
+            try {
+              const info = await getInfo(url);
+              const direct = await getDirectUrl(url, 'best[acodec!=none][vcodec!=none]/best');
+              return res.status(200).json({
+                status: true,
+                result: {
+                  title: info.title || null,
+                  thumbnail: info.thumbnail || null,
+                  url: direct,
+                  extractor: info.extractor || info.ie_key || 'yt-dlp'
+                }
+              });
+            } catch {
+              const results = await capcutdl(url);
+              if (!results) throw new Error('No se pudo extraer el contenido de CapCut.');
+              return res.status(200).json({
                 status: true,
                 result: results
-            });
+              });
+            }
         } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
+            res.status(500).json({ status: false, error: error.message });
         }
 });
 }

@@ -11,7 +11,7 @@ const baseUrls = {
 
 async function searchAnime(query) {
   try {
-    const { data } = await axios.get(baseUrls.search + encodeURIComponent(query));
+    const { data } = await axios.get(baseUrls.search + encodeURIComponent(query), { timeout: 10000 });
     const $ = cheerio.load(data);
     const searchResults = [];
 
@@ -34,7 +34,7 @@ async function searchAnime(query) {
 
 async function getUpcomingAnime() {
   try {
-    const { data } = await axios.get(baseUrls.orderAnime);
+    const { data } = await axios.get(baseUrls.orderAnime, { timeout: 10000 });
     const $ = cheerio.load(data);
     const upcomingList = [];
 
@@ -61,7 +61,7 @@ async function getUpcomingAnime() {
 
 async function getLatestAnime() {
   try {
-    const { data } = await axios.get(baseUrls.latest);
+    const { data } = await axios.get(baseUrls.latest, { timeout: 10000 });
     const $ = cheerio.load(data);
     const animeList = [];
 
@@ -84,7 +84,7 @@ async function getLatestAnime() {
 
 async function getDownloadLinks(episodeUrl) {
   try {
-    const { data } = await axios.get(episodeUrl);
+    const { data } = await axios.get(episodeUrl, { timeout: 10000 });
     const $ = cheerio.load(data);
     const downloadLinks = [];
 

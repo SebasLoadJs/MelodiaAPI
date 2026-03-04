@@ -1,4 +1,5 @@
 const axios = require('axios')
+const { getDirectUrl, getInfo } = require('../../lib/ytdlp');
 
 function extractId(url) {
   const match = url.match(/(?:\/s\/|surl=)([\w-]+)/);
@@ -7,9 +8,7 @@ function extractId(url) {
 
 async function terabox(url) {
   const id = extractId(url);
-  if (!id) {
-    throw new Error("ID tidak valid atau tidak ditemukan dalam URL.");
-  }
+  if (!id) return null;
 
   let config = {
     method: 'GET',
@@ -44,13 +43,35 @@ module.exports = function (app) {
 app.get('/download/terabox', async (req, res) => {
        const { url } = req.query
         try {
-            const results = await terabox(url);
-            res.status(200).json({
+            if (!url) {
+              return res.status(400).json({ status: false, error: 'Parametro "url" es requerido.' });
+            }
+
+            // Prefer yt-dlp for direct URL, fallback to terabox-id flow.
+            try {
+              const info = await getInfo(url);
+              const direct = await getDirectUrl(url, 'best[acodec!=none][vcodec!=none]/best');
+              return res.status(200).json({
+                status: true,
+                result: {
+                  title: info.title || null,
+                  thumbnail: info.thumbnail || null,
+                  url: direct,
+                  extractor: info.extractor || info.ie_key || 'yt-dlp'
+                }
+              });
+            } catch {
+              const results = await terabox(url);
+              if (!results) {
+                throw new Error('URL terabox invalida o no soportada.');
+              }
+              return res.status(200).json({
                 status: true,
                 result: results.download
-            });
+              });
+            }
         } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
+            res.status(500).json({ status: false, error: error.message });
         }
 });
 }

@@ -1,18 +1,51 @@
-const fetch = require("node-fetch")
+const Jimp = require('jimp');
 
-module.exports = function(app) {
-app.get('/tools/emojimix', async (req, res) => {
-const { emoji1, emoji2 } = req.query
-let img = await fetch(`https://tenor.googleapis.com/v2/featured?key=AIzaSyAyimkuYQYF_FXVALexPuGQctUWRURdCYQ&contentfilter=high&media_filter=png_transparent&component=proactive&collection=emoji_kitchen_v5&q=${encodeURIComponent(emoji1)}_${encodeURIComponent(emoji2)}`).then(resd => resd.json()).then(resu => resu.results[0].url)
-const image = await getBuffer(img)
-        try {
-            res.writeHead(200, {
-                'Content-Type': 'image/png',
-                'Content-Length': image.length,
-            });
-            res.end(image);
-        } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
-        }
-});
+function emojiToTwemojiCode(emoji) {
+  return [...emoji]
+    .map((ch) => ch.codePointAt(0).toString(16))
+    .join('-');
 }
+
+module.exports = function (app) {
+  app.get('/tools/emojimix', async (req, res) => {
+    try {
+      const emoji1 = String(req.query.emoji1 || '').trim();
+      const emoji2 = String(req.query.emoji2 || '').trim();
+      if (!emoji1 || !emoji2) {
+        return res.status(400).json({
+          status: false,
+          error: 'Parametros "emoji1" y "emoji2" son requeridos.'
+        });
+      }
+
+      // No apikey: compose 2 Twemoji PNGs locally.
+      const code1 = emojiToTwemojiCode(emoji1);
+      const code2 = emojiToTwemojiCode(emoji2);
+      const url1 = `https://raw.githubusercontent.com/twitter/twemoji/master/assets/72x72/${code1}.png`;
+      const url2 = `https://raw.githubusercontent.com/twitter/twemoji/master/assets/72x72/${code2}.png`;
+
+      const [buf1, buf2] = await Promise.all([getBuffer(url1), getBuffer(url2)]);
+      const [img1, img2] = await Promise.all([Jimp.read(buf1), Jimp.read(buf2)]);
+
+      const size = 256;
+      img1.resize(size, size);
+      img2.resize(size, size);
+
+      const canvas = new Jimp(size * 2, size, 0x00000000);
+      canvas.composite(img1, 0, 0);
+      canvas.composite(img2, size, 0);
+
+      const out = await canvas.getBufferAsync(Jimp.MIME_PNG);
+      res.writeHead(200, {
+        'Content-Type': 'image/png',
+        'Content-Length': out.length
+      });
+      res.end(out);
+    } catch (error) {
+      res.status(500).json({
+        status: false,
+        error: error.message
+      });
+    }
+  });
+};

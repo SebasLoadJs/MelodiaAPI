@@ -1,4 +1,19 @@
 const axios = require('axios')
+const { getDirectAudioUrl, getDirectVideoUrl, getInfo } = require('../../lib/ytdlp')
+
+async function resolveRedirectOnce(url) {
+    try {
+        const res = await axios.get(url, {
+            maxRedirects: 0,
+            timeout: 12000,
+            validateStatus: (s) => s >= 200 && s < 400
+        })
+        const loc = res && res.headers ? (res.headers.location || res.headers.Location) : null
+        return loc || url
+    } catch {
+        return url
+    }
+}
 
 async function Ytdll(url, type) {
     const headers = {
@@ -52,11 +67,36 @@ module.exports = function (app) {
 app.get('/download/ytdl', async (req, res) => {
        const { url } = req.query
         try {
-            const results = await Ytdll(url);
-            res.status(200).json({
-                status: true,
-                result: results
-            });
+            try {
+                const [mp3, mp4, info] = await Promise.all([
+                    getDirectAudioUrl(url),
+                    getDirectVideoUrl(url),
+                    getInfo(url)
+                ])
+
+                const result = {
+                    title: info.title || null,
+                    mp3,
+                    mp4,
+                    source: 'yt-dlp'
+                }
+
+                return res.status(200).json({
+                    status: true,
+                    result
+                })
+            } catch (_) {
+                const results = await Ytdll(url);
+                results.mp3 = await resolveRedirectOnce(results.mp3)
+                results.mp4 = await resolveRedirectOnce(results.mp4)
+                results.source = 'ymcdn'
+                
+                return res.status(200).json({
+                    status: true,
+                    result: results
+                });
+            }
+
         } catch (error) {
             res.status(500).send(`Error: ${error.message}`);
         }

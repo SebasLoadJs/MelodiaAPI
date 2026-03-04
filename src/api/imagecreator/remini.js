@@ -67,57 +67,77 @@ const pxpic = {
 module.exports = function(app) {
 app.get('/imagecreator/removebg', async (req, res) => {
        const { url } = req.query
-        try {
+         try {
+            if (!url) return res.status(500).json({ status: false, error: 'Parametro "url" es requerido.' });
             let image = await getBuffer(url)
+            const ft = await fromBuffer(image);
+            if (!ft || !ft.mime || !ft.mime.startsWith('image/')) {
+              return res.status(500).json({ status: false, error: 'URL no es una imagen valida.' });
+            }
             const result = await pxpic.create(image, "removebg")
             res.status(200).json({
                 status: true,
                 result: result.resultImageUrl
             });
         } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
+            res.status(500).json({ status: false, error: error.message });
         }
 });
 
 app.get('/imagecreator/remini', async (req, res) => {
        const { url } = req.query
-        try {
+         try {
+            if (!url) return res.status(500).json({ status: false, error: 'Parametro "url" es requerido.' });
             let image = await getBuffer(url)
+            const ft = await fromBuffer(image);
+            if (!ft || !ft.mime || !ft.mime.startsWith('image/')) {
+              return res.status(500).json({ status: false, error: 'URL no es una imagen valida.' });
+            }
             const result = await pxpic.create(image, "enhance")
             res.status(200).json({
                 status: true,
                 result: result.resultImageUrl
             });
         } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
+            res.status(500).json({ status: false, error: error.message });
         }
 });
 
 app.get('/imagecreator/upscale', async (req, res) => {
        const { url } = req.query
-        try {
+         try {
+            if (!url) return res.status(500).json({ status: false, error: 'Parametro "url" es requerido.' });
             let image = await getBuffer(url)
+            const ft = await fromBuffer(image);
+            if (!ft || !ft.mime || !ft.mime.startsWith('image/')) {
+              return res.status(500).json({ status: false, error: 'URL no es una imagen valida.' });
+            }
             const result = await pxpic.create(image, "upscale")
             res.status(200).json({
                 status: true,
                 result: result.resultImageUrl
             });
         } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
+            res.status(500).json({ status: false, error: error.message });
         }
 });
 
 app.get('/imagecreator/colorize', async (req, res) => {
        const { url } = req.query
-        try {
+         try {
+            if (!url) return res.status(500).json({ status: false, error: 'Parametro "url" es requerido.' });
             let image = await getBuffer(url)
+            const ft = await fromBuffer(image);
+            if (!ft || !ft.mime || !ft.mime.startsWith('image/')) {
+              return res.status(500).json({ status: false, error: 'URL no es una imagen valida.' });
+            }
             const result = await pxpic.create(image, "colorize")
             res.status(200).json({
                 status: true,
                 result: result.resultImageUrl
             });
         } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
+            res.status(500).json({ status: false, error: error.message });
         }
 });
 }

@@ -1,6 +1,7 @@
 const FormData = require("form-data")
 const axios = require("axios")
 const cheerio = require("cheerio")
+const { getDirectUrl, getInfo } = require('../../lib/ytdlp');
  
 const BASE_URL = "https://soundcloudmp3.co";
  
@@ -46,13 +47,32 @@ module.exports = function (app) {
 app.get('/download/soundcloud', async (req, res) => {
        const { url } = req.query
         try {
-            const results = await souncloudDl.process(url);
-            res.status(200).json({
+            if (!url) {
+              return res.status(400).json({ status: false, error: 'Parametro "url" es requerido.' });
+            }
+
+            // Prefer yt-dlp (direct audio), fallback to soundcloudmp3.co scraper.
+            try {
+              const info = await getInfo(url);
+              const direct = await getDirectUrl(url, 'bestaudio/best');
+              return res.status(200).json({
+                status: true,
+                result: {
+                  title: info.title || null,
+                  thumbnail: info.thumbnail || null,
+                  url: direct,
+                  extractor: info.extractor || info.ie_key || 'yt-dlp'
+                }
+              });
+            } catch (e) {
+              const results = await souncloudDl.process(url);
+              return res.status(200).json({
                 status: true,
                 result: results
-            });
+              });
+            }
         } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
+            res.status(500).json({ status: false, error: error.message });
         }
 });
 }

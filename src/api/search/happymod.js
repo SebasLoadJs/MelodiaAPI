@@ -36,13 +36,19 @@ module.exports = function (app) {
 app.get('/search/happymod', async (req, res) => {
        const { q } = req.query
         try {
+            if (!q) {
+              return res.status(400).json({ status: false, error: 'Parametro "q" es requerido.' });
+            }
             const results = await happymod(q);  
-            res.status(200).json({
-                status: true,
-                result: results.data
-            });
+            if (!results || results.status !== true || !Array.isArray(results.data)) {
+              return res.status(500).json({
+                status: false,
+                error: results && results.message ? results.message : 'No se pudo procesar la busqueda.'
+              });
+            }
+            res.status(200).json({ status: true, result: results.data });
         } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
+            res.status(500).json({ status: false, error: error.message });
         }
 });
 }

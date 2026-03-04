@@ -21,21 +21,82 @@ const settingsPath = path.join(__dirname, './src/settings.json');
 const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf-8'));
 global.apikey = settings.apiSettings.apikey
 
+const apiPrefixes = [
+  '/api/',
+  '/ai/',
+  '/anime/',
+  '/nontonanime/',
+  '/download/',
+  '/imagecreator/',
+  '/orderkuota/',
+  '/search/',
+  '/stalk/',
+  '/tools/',
+  '/random/'
+];
+
+function isApiPath(reqPath) {
+  return apiPrefixes.some((prefix) => reqPath.startsWith(prefix));
+}
+
 app.use((req, res, next) => {
 console.log(chalk.bgHex('#FFFF99').hex('#333').bold(` Request Route: ${req.path} `));
 global.totalreq += 1
     const originalJson = res.json;
+    const originalSend = res.send;
+
     res.json = function (data) {
         if (data && typeof data === 'object') {
+            let normalized = { ...data };
+
+            if (typeof normalized.result === 'undefined' && typeof normalized.results !== 'undefined') {
+                normalized.result = normalized.results;
+                delete normalized.results;
+            }
+            if (typeof normalized.status === 'undefined') normalized.status = true;
+            if (normalized.status === false && typeof normalized.code === 'undefined') {
+                normalized.code = typeof res.statusCode === 'number' ? res.statusCode : 500;
+            }
+
             const responseData = {
-                status: data.status,
-                creator: settings.apiSettings.creator || "MelodyApi",
-                ...data
+                creator: settings.apiSettings.creator || 'MelodyApi',
+                ...normalized
             };
+
             return originalJson.call(this, responseData);
         }
         return originalJson.call(this, data);
     };
+
+    res.send = function (body) {
+        const ct = this.getHeader('content-type') || this.getHeader('Content-Type') || '';
+        const isJson = String(ct).toLowerCase().includes('application/json');
+
+        // If response is already JSON (res.json uses res.send internally), do not wrap again.
+        if (isJson) return originalSend.call(this, body);
+
+        if (isApiPath(req.path) && typeof res.statusCode === 'number' && res.statusCode >= 400) {
+            const msg = Buffer.isBuffer(body)
+                ? body.toString('utf8')
+                : (typeof body === 'string' ? body : (body && body.message ? String(body.message) : 'Request failed'));
+            const clean = String(msg || '').replace(/^Error:\s*/i, '').trim();
+
+            const payload = {
+                status: false,
+                code: res.statusCode,
+                error: clean || 'Request failed',
+                path: req.path,
+                creator: settings.apiSettings.creator || 'MelodyApi'
+            };
+
+            const json = JSON.stringify(payload, null, app.get('json spaces'));
+            this.setHeader('Content-Type', 'application/json; charset=utf-8');
+            return originalSend.call(this, json);
+        }
+
+        return originalSend.call(this, body);
+    };
+
     next();
 });
 
@@ -63,12 +124,36 @@ app.get('/', (req, res) => {
 });
 
 app.use((req, res, next) => {
+    if (isApiPath(req.path)) {
+        return res.status(404).json({
+            status: false,
+            code: 404,
+            error: 'Not Found',
+            path: req.path
+        });
+    }
     res.status(404).sendFile(process.cwd() + "/api-page/404.html");
 });
 
 app.use((err, req, res, next) => {
     console.error(err.stack);
+    if (isApiPath(req.path)) {
+        return res.status(500).json({
+            status: false,
+            code: 500,
+            error: err && err.message ? err.message : 'Internal Error',
+            path: req.path
+        });
+    }
     res.status(500).sendFile(process.cwd() + "/api-page/500.html");
+});
+
+process.on('uncaughtException', (err) => {
+    console.error('uncaughtException:', err);
+});
+
+process.on('unhandledRejection', (reason) => {
+    console.error('unhandledRejection:', reason);
 });
 
 app.listen(PORT, () => {

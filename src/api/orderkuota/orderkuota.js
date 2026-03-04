@@ -138,9 +138,13 @@ async function checkQRISStatus() {
 
 module.exports = function(app) {
 app.get('/orderkuota/createpayment', async (req, res) => {
-    const { apikey, amount, codeqr} = req.query;
-    const check = global.apikey
-    if (!global.apikey.includes(apikey)) return res.json("Apikey tidak valid.")
+    const { amount, codeqr} = req.query;
+    if (!amount || !codeqr) {
+        return res.status(400).json({
+            status: false,
+            error: 'Parameter "amount" dan "codeqr" wajib diisi.'
+        })
+    }
     try {
         const qrData = await createQRIS(amount, codeqr);
         res.status(200).json({
@@ -148,14 +152,18 @@ app.get('/orderkuota/createpayment', async (req, res) => {
                 result: qrData
         });      
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        res.status(502).json({ status: false, code: 502, error: error.message });
     }
 });
     
 app.get('/orderkuota/cekstatus', async (req, res) => {
-    const { merchant, keyorkut, apikey } = req.query;
-    const check = global.apikey
-    if (!global.apikey.includes(apikey)) return res.json("Apikey tidak valid.")
+    const { merchant, keyorkut } = req.query;
+    if (!merchant || !keyorkut) {
+        return res.status(400).json({
+            status: false,
+            error: 'Parameter "merchant" dan "keyorkut" wajib diisi.'
+        })
+    }
         try {
         const apiUrl = `https://gateway.okeconnect.com/api/mutasi/qris/${merchant}/${keyorkut}`;
         const response = await axios.get(apiUrl);
@@ -163,22 +171,26 @@ app.get('/orderkuota/cekstatus', async (req, res) => {
                 // Check if data exists and get the latest transaction
         const latestTransaction = result.data && result.data.length > 0 ? result.data[0] : null;
                 if (latestTransaction) {
-         res.status(200).json({
-            status: true, 
-            result: latestTransaction
-        })
-        } else {
-            res.json({ message: "No transactions found." });
-        }
+          res.status(200).json({
+             status: true, 
+             result: latestTransaction
+         })
+         } else {
+            res.status(200).json({ status: true, result: { found: false } });
+         }
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        res.status(502).json({ status: false, code: 502, error: error.message });
     }
 })
 
 app.get('/orderkuota/ceksaldo', async (req, res) => {
-    const { merchant, keyorkut, apikey } = req.query;
-    const check = global.apikey
-    if (!global.apikey.includes(apikey)) return res.json("Apikey tidak valid.")
+    const { merchant, keyorkut } = req.query;
+    if (!merchant || !keyorkut) {
+        return res.status(400).json({
+            status: false,
+            error: 'Parameter "merchant" dan "keyorkut" wajib diisi.'
+        })
+    }
         try {
         const apiUrl = `https://gateway.okeconnect.com/api/mutasi/qris/${merchant}/${keyorkut}`;
         const response = await axios.get(apiUrl);
@@ -186,17 +198,17 @@ app.get('/orderkuota/ceksaldo', async (req, res) => {
                 // Check if data exists and get the latest transaction
         const latestTransaction = result.data && result.data.length > 0 ? result.data[0] : null;
                 if (latestTransaction) {
-         res.status(200).json({
-            status: true, 
-            result: {
-            saldo_qris: latestTransaction.balance
-            }
-        })
-        } else {
-            res.json({ message: "No transactions found." });
-        }
+          res.status(200).json({
+             status: true, 
+             result: {
+             saldo_qris: latestTransaction.balance
+             }
+         })
+         } else {
+            res.status(200).json({ status: true, result: { found: false } });
+         }
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        res.status(502).json({ status: false, code: 502, error: error.message });
     }
 })
 

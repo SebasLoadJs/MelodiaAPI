@@ -1,4 +1,5 @@
 const axios = require("axios")
+const { getDirectUrl, getInfo } = require('../../lib/ytdlp');
 
 async function pindlVideo(urls) {
   const payload = {
@@ -24,13 +25,34 @@ module.exports = function (app) {
 app.get('/download/pinterest', async (req, res) => {
        const { url } = req.query
         try {
-            const results = await pindlVideo(url);
-            res.status(200).json({
+            if (!url) {
+              return res.status(400).json({ status: false, error: 'Parametro "url" es requerido.' });
+            }
+
+            // Prefer yt-dlp, fallback to famety scraper.
+            try {
+              const info = await getInfo(url);
+              const direct = await getDirectUrl(url, 'best[acodec!=none][vcodec!=none]/best');
+              return res.status(200).json({
                 status: true,
-                result: results.data
-            });
+                result: {
+                  title: info.title || null,
+                  thumbnail: info.thumbnail || null,
+                  url: direct,
+                  extractor: info.extractor || info.ie_key || 'yt-dlp'
+                }
+              });
+            } catch {
+              const results = await pindlVideo(url);
+              const out = results && results.data;
+              if (!out) throw new Error('No se pudo extraer el contenido de Pinterest.');
+              return res.status(200).json({
+                status: true,
+                result: out
+              });
+            }
         } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
+            res.status(500).json({ status: false, error: error.message });
         }
 });
 }
