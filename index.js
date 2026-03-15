@@ -15,7 +15,23 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 app.use(cors());
 app.use('/', express.static(path.join(__dirname, 'api-page')));
-app.use('/src', express.static(path.join(__dirname, 'src')));
+
+// Expose only public assets under /src; block source folders.
+app.use(
+  '/src',
+  (req, res, next) => {
+    try {
+      const p = decodeURIComponent(req.path || '')
+      if (p.startsWith('/api') || p.startsWith('/lib')) {
+        return res.status(404).end()
+      }
+      return next()
+    } catch {
+      return res.status(400).end()
+    }
+  },
+  express.static(path.join(__dirname, 'src'), { index: false, dotfiles: 'deny' })
+);
 
 const settingsPath = path.join(__dirname, './src/settings.json');
 const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf-8'));
@@ -39,9 +55,19 @@ function isApiPath(reqPath) {
   return apiPrefixes.some((prefix) => reqPath.startsWith(prefix));
 }
 
+function missingParam(res, name) {
+    return res.status(400).json({
+        status: false,
+        code: 400,
+        error: `Parametro "${name}" es requerido.`
+    })
+}
+
 app.use((req, res, next) => {
 console.log(chalk.bgHex('#FFFF99').hex('#333').bold(` Request Route: ${req.path} `));
-global.totalreq += 1
+
+    if (isApiPath(req.path)) global.totalreq += 1
+
     const originalJson = res.json;
     const originalSend = res.send;
 
@@ -59,7 +85,7 @@ global.totalreq += 1
             }
 
             const responseData = {
-                creator: settings.apiSettings.creator || 'MelodyApi',
+                creator: settings.apiSettings.creator || 'Melodia',
                 ...normalized
             };
 
@@ -86,7 +112,7 @@ global.totalreq += 1
                 code: res.statusCode,
                 error: clean || 'Request failed',
                 path: req.path,
-                creator: settings.apiSettings.creator || 'MelodyApi'
+                creator: settings.apiSettings.creator || 'Melodia'
             };
 
             const json = JSON.stringify(payload, null, app.get('json spaces'));
@@ -99,6 +125,77 @@ global.totalreq += 1
 
     next();
 });
+
+// Basic request validation for query-based endpoints.
+// Goal: make endpoints fail fast with 400 instead of crashing/returning null.
+app.use((req, res, next) => {
+    if (!isApiPath(req.path)) return next()
+
+    // Most endpoints are GET + query params.
+    if (req.method !== 'GET') return next()
+
+    const p = req.path
+
+    // Downloaders
+    if (p.startsWith('/download/')) {
+        if (p === '/download/playspotify') {
+            if (!req.query.q) return missingParam(res, 'q')
+            return next()
+        }
+        if (!req.query.url) return missingParam(res, 'url')
+        return next()
+    }
+
+    // AI
+    if (p.startsWith('/ai/')) {
+        if (p === '/ai/deepseek') {
+            if (!req.query.prompt) return missingParam(res, 'prompt')
+            return next()
+        }
+        if (p === '/ai/qwen-image' || p === '/ai/qwen-video') {
+            if (!req.query.prompt) return missingParam(res, 'prompt')
+            return next()
+        }
+        if (!req.query.text) return missingParam(res, 'text')
+        if (p === '/ai/hydromind' && !req.query.model) return missingParam(res, 'model')
+        return next()
+    }
+
+    // Anime
+    if (p === '/anime/animedao/search') {
+        if (!req.query.query) return missingParam(res, 'query')
+        return next()
+    }
+    if (p.startsWith('/nontonanime/')) {
+        if (p === '/nontonanime/search' && !req.query.q) return missingParam(res, 'q')
+        if (p === '/nontonanime/download' && !req.query.url) return missingParam(res, 'url')
+        return next()
+    }
+
+    // Search
+    if (p.startsWith('/search/')) {
+        if (!req.query.q) return missingParam(res, 'q')
+        return next()
+    }
+
+    // Stalk
+    if (p.startsWith('/stalk/')) {
+        if (p === '/stalk/ffstalk' && !req.query.playerId) return missingParam(res, 'playerId')
+        if (p === '/stalk/npm' && !req.query.q) return missingParam(res, 'q')
+        if (!req.query.user) return missingParam(res, 'user')
+        return next()
+    }
+
+    // Tools
+    if (p === '/tools/ocr' && !req.query.url) return missingParam(res, 'url')
+    if (p === '/tools/ssweb' && !req.query.url) return missingParam(res, 'url')
+    if (p === '/tools/text-to-speech' && !req.query.text) return missingParam(res, 'text')
+    if (p === '/tools/txt2qr' && !req.query.text) return missingParam(res, 'text')
+    if (p === '/tools/saveweb2zip' && !req.query.url) return missingParam(res, 'url')
+    if (p === '/tools/stockgag' && !req.query.text) return missingParam(res, 'text')
+
+    return next()
+})
 
 // Api Route
 let totalRoutes = 0;
@@ -156,8 +253,10 @@ process.on('unhandledRejection', (reason) => {
     console.error('unhandledRejection:', reason);
 });
 
-app.listen(PORT, () => {
-    console.log(chalk.bgHex('#90EE90').hex('#333').bold(` Server is running on port ${PORT} `));
-});
+if (require.main === module) {
+    app.listen(PORT, () => {
+        console.log(chalk.bgHex('#90EE90').hex('#333').bold(` Server is running on port ${PORT} `));
+    });
+}
 
 module.exports = app;

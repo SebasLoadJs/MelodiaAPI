@@ -1,6 +1,72 @@
 const axios = require('axios')
 const { getDirectAudioUrl, getDirectVideoUrl, getInfo } = require('../../lib/ytdlp')
 
+function isAllowedMediaHost(hostname) {
+	const h = String(hostname || '').toLowerCase()
+	return (
+		h.endsWith('.googlevideo.com') ||
+		h === 'googlevideo.com' ||
+		h.endsWith('.ymcdn.org') ||
+		h === 'ymcdn.org'
+	)
+}
+
+async function streamUpstream(req, res, directUrl) {
+	let u
+	try {
+		u = new URL(String(directUrl))
+	} catch {
+		res.status(502)
+		return res.end('Bad upstream URL')
+	}
+	if (!isAllowedMediaHost(u.hostname)) {
+		res.status(502)
+		return res.end('Upstream host not allowed')
+	}
+	const range = req.headers.range
+	let upstream
+	try {
+		upstream = await axios({
+			method: 'GET',
+			url: u.toString(),
+			headers: {
+				'User-Agent':
+					'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+				Accept: '*/*',
+				...(range ? { Range: range } : {})
+			},
+			responseType: 'stream',
+			timeout: 20000,
+			maxRedirects: 5,
+			validateStatus: (s) => s >= 200 && s < 400
+		})
+	} catch (e) {
+		const status = e && e.response ? e.response.status : 502
+		res.status(status)
+		return res.end('Upstream error')
+	}
+
+	const h = upstream.headers || {}
+	if (h['content-type']) res.setHeader('Content-Type', h['content-type'])
+	if (h['content-length']) res.setHeader('Content-Length', h['content-length'])
+	if (h['accept-ranges']) res.setHeader('Accept-Ranges', h['accept-ranges'])
+	if (h['content-range']) res.setHeader('Content-Range', h['content-range'])
+	if (h['etag']) res.setHeader('ETag', h['etag'])
+	if (h['last-modified']) res.setHeader('Last-Modified', h['last-modified'])
+	res.setHeader('Cache-Control', 'no-store')
+
+	res.status(upstream.status || (range ? 206 : 200))
+
+	upstream.data.on('error', () => {
+		try { res.destroy() } catch { }
+	})
+	req.on('close', () => {
+		try { upstream.data.destroy() } catch { }
+	})
+
+	return upstream.data.pipe(res)
+}
+
 async function resolveRedirectOnce(url) {
     try {
         const res = await axios.get(url, {
@@ -67,6 +133,23 @@ module.exports = function (app) {
 app.get('/download/ytdl', async (req, res) => {
        const { url } = req.query
         try {
+			const base = `${req.protocol}://${req.get('host')}`
+			const raw = String(req.query.raw || '') === '1'
+			const type = String(req.query.type || '').toLowerCase()
+
+			if (raw) {
+				let direct = null
+				try {
+					direct = type === 'mp4' ? await getDirectVideoUrl(url) : await getDirectAudioUrl(url)
+				} catch {
+					const results = await Ytdll(url)
+					direct = type === 'mp4' ? results.mp4 : results.mp3
+					if (direct) direct = await resolveRedirectOnce(direct)
+				}
+				if (!direct) return res.status(502).end('No direct url')
+				return streamUpstream(req, res, direct)
+			}
+
             try {
                 const [mp3, mp4, info] = await Promise.all([
                     getDirectAudioUrl(url),
@@ -76,8 +159,8 @@ app.get('/download/ytdl', async (req, res) => {
 
                 const result = {
                     title: info.title || null,
-                    mp3,
-                    mp4,
+                    mp3: `${base}/download/ytdl?url=${encodeURIComponent(String(url || ''))}&type=mp3&raw=1`,
+                    mp4: `${base}/download/ytdl?url=${encodeURIComponent(String(url || ''))}&type=mp4&raw=1`,
                     source: 'yt-dlp'
                 }
 
@@ -90,7 +173,10 @@ app.get('/download/ytdl', async (req, res) => {
                 results.mp3 = await resolveRedirectOnce(results.mp3)
                 results.mp4 = await resolveRedirectOnce(results.mp4)
                 results.source = 'ymcdn'
-                
+
+                if (results.mp3) results.mp3 = `${base}/download/ytdl?url=${encodeURIComponent(String(url || ''))}&type=mp3&raw=1`
+                if (results.mp4) results.mp4 = `${base}/download/ytdl?url=${encodeURIComponent(String(url || ''))}&type=mp4&raw=1`
+                 
                 return res.status(200).json({
                     status: true,
                     result: results

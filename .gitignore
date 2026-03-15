@@ -2,3 +2,7 @@ node_modules/
 *.traineddata
 eng.traineddata
 *.log
+api.pid
+api-nohup.log
+src/banner-melodia.jpg
+src/banner-oguri.svg

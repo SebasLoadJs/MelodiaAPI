@@ -231,7 +231,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             
             // Add loading animation and error handling
             dynamicImage.onerror = () => {
-                dynamicImage.src = '/api/src/banner.jpg'; // Fallback image
+                dynamicImage.src = '/src/banner-oguricap.jpg'; // Fallback image
                 showToast('Failed to load banner image, using default', 'error');
             };
             

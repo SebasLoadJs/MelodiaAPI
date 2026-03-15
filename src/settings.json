@@ -2,12 +2,12 @@
   "name": "MelodyApi",
   "version": "v1.0.0",
   "description": "API personalizada de Melodia con endpoints listos para usar.",
-  "bannerImage": "https://files.catbox.moe/6w9n9x.jpg",
+  "bannerImage": "/src/banner-oguricap.jpg",
   "header": {
     "status": "Online!"
   },
   "apiSettings": {
-    "creator": "MelodyApi",
+    "creator": "Melodia",
     "apikey": ["MelodyApi"]
   },
   "links": [

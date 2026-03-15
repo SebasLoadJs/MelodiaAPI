@@ -17,17 +17,22 @@ const souncloudDl = {
         },
       };
  
-      const { data: htmlPage } = await axios.post(`${BASE_URL}/result.php`, form, config);
+      const { data: htmlPage } = await axios.post(`${BASE_URL}/result.php`, form, {
+        ...config,
+        timeout: 20000,
+        maxContentLength: 1024 * 1024 * 5
+      });
  
       const $ = cheerio.load(htmlPage);
  
       const audioLinkRaw = $(".chbtn").attr("href");
+      if (!audioLinkRaw) throw new Error('No se encontro link de descarga.');
       const audioLink = `${BASE_URL}${audioLinkRaw.replace(/title=([^&]+)/, (match, title) => {
-        return `title=${title.replace(/\s+/g, "+")}`;
+        return `title=${String(title || '').replace(/\s+/g, "+")}`;
       })}`;
  
       const artworkLinkRaw = $(".chbtn2").attr("href");
-      const artworkLink = `${BASE_URL}${artworkLinkRaw}`;
+      const artworkLink = artworkLinkRaw ? `${BASE_URL}${artworkLinkRaw}` : null;
  
       const result = {
         title: $(".text-2xl").text().trim(),
@@ -35,7 +40,9 @@ const souncloudDl = {
         image: artworkLink,
         download: audioLink,
       };
- 
+
+      if (!result.download) throw new Error('No se encontro URL final de descarga.');
+  
       return result;
     } catch (error) {
       throw new Error(`Gagal dapetin data: ${error.message}`);
@@ -72,7 +79,7 @@ app.get('/download/soundcloud', async (req, res) => {
               });
             }
         } catch (error) {
-            res.status(500).json({ status: false, error: error.message });
+            res.status(502).json({ status: false, code: 502, error: error.message });
         }
 });
 }

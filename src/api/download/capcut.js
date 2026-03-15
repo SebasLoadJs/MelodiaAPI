@@ -4,8 +4,7 @@ const { getDirectUrl, getInfo } = require('../../lib/ytdlp');
 
 async function capcutdl(url) {
     try {
-        const response = await axios.get(url);
-        const html = response.data;
+        const html = await fetchText(url);
         const $ = cheerio.load(html);
         const videoElement = $('video.player-o3g3Ag');
         const videoSrc = videoElement.attr('src');

@@ -1,12 +1,42 @@
 const axios = require('axios');
 const cheerio = require('cheerio');
 
+const OTADOMAIN_CANDIDATES = [
+	'https://otakudesu.cloud',
+	'https://otakudesu.lol',
+	'https://otakudesu.bid',
+	'https://otakudesu.moe'
+]
+
+async function fetchHtml(pathname) {
+	let lastErr = null
+	for (const base of OTADOMAIN_CANDIDATES) {
+		try {
+			const url = base.replace(/\/+$/, '') + pathname
+			const { data } = await axios.get(url, {
+				headers: {
+					'User-Agent':
+						'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+					Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+				},
+				timeout: 15000,
+				maxRedirects: 5,
+				validateStatus: (s) => s >= 200 && s < 400
+			})
+			return { base, html: data }
+		} catch (e) {
+			lastErr = e
+		}
+	}
+	throw lastErr || new Error('Upstream fetch failed')
+}
+
 // ================= SCRAPE FUNCTIONS =================
 
 // 1. Scrape Ongoing Anime
 async function scrapeOngoingAnime() {
-    const { data } = await axios.get('https://otakudesu.cloud/');
-    const $ = cheerio.load(data);
+    const { html } = await fetchHtml('/');
+    const $ = cheerio.load(html);
     const results = [];
     $('.venz ul li').each((_, element) => {
         const episode = $(element).find('.epz').text().trim();
@@ -22,9 +52,8 @@ async function scrapeOngoingAnime() {
 
 // 2. Scrape Search Results
 async function scrapeAnimeSearch(query) {
-    const url = `https://otakudesu.cloud/?s=${query}&post_type=anime`;
-    const { data } = await axios.get(url);
-    const $ = cheerio.load(data);
+    const { html } = await fetchHtml(`/?s=${encodeURIComponent(String(query || ''))}&post_type=anime`);
+    const $ = cheerio.load(html);
     const animeList = [];
     $('.chivsrc li').each((_, element) => {
         const title = $(element).find('h2 a').text().trim();
@@ -40,7 +69,7 @@ async function scrapeAnimeSearch(query) {
 
 // 3. Scrape Detail Anime
 async function scrapeAnimeDetail(url) {
-    const { data } = await axios.get(url);
+    const { data } = await axios.get(url, { timeout: 15000, maxRedirects: 5 });
     const $ = cheerio.load(data);
     const animeInfo = {
         title: $('.fotoanime .infozingle p span b:contains("Judul")').parent().text().replace('Judul: ', '').trim(),
@@ -70,7 +99,7 @@ async function scrapeAnimeDetail(url) {
 
 // 4. Scrape Download Links
 async function scrapeDownloadLinks(url) {
-    const { data } = await axios.get(url);
+    const { data } = await axios.get(url, { timeout: 15000, maxRedirects: 5 });
     const $ = cheerio.load(data);
     const episodeInfo = {
         title: $('.download h4').text().trim(),
@@ -101,7 +130,7 @@ module.exports = function(app) {
             res.json({ status: true, results });
         } catch (err) {
             console.error(err);
-            res.status(500).json({ status: false, error: 'Error fetching ongoing anime' });
+            res.status(502).json({ status: false, code: 502, error: 'Upstream error fetching ongoing anime' });
         }
     });
 

@@ -1,4 +1,4 @@
-const fetch = require("node-fetch") 
+const fetch = require('node-fetch')
 
 async function pinterest2(query) {
 	return new Promise(async (resolve, reject) => {
@@ -19,7 +19,25 @@ async function pinterest2(query) {
 		const url = new URL(baseUrl);
 		Object.entries(queryParams).forEach(entry => url.searchParams.set(entry[0], entry[1]));
 		try {
-			const json = await (await fetch(url.toString())).json();
+			const controller = new AbortController()
+			const t = setTimeout(() => controller.abort(), 10000)
+			const resp = await fetch(url.toString(), {
+				signal: controller.signal,
+				headers: {
+					'User-Agent':
+						'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+					Accept: 'application/json,text/plain,*/*'
+				}
+			})
+			const raw = await resp.text()
+			clearTimeout(t)
+
+			let json
+			try {
+				json = JSON.parse(raw)
+			} catch {
+				throw new Error('Pinterest bloqueo la busqueda (respuesta no JSON).')
+			}
 			const results = json.resource_response?.data?.results?? [];
 			const result = results.map(item => ({
 				pin: 'https://www.pinterest.com/pin/' + item.id?? '',
@@ -44,15 +62,14 @@ module.exports = function(app) {
 app.get('/search/pinterest', async (req, res) => {
        const { q } = req.query
         try {
-            const results = await pinterest2(q);  
-            res.status(200).json({
-                status: true,
-                result: results
-            });
+            if (!q) return res.status(400).json({ status: false, code: 400, error: 'Parametro "q" es requerido.' })
+
+            const results = await pinterest2(q);
+            return res.status(200).json({ status: true, result: results });
         } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
+            // Pinterest often blocks automated requests; surface as upstream failure.
+            return res.status(502).json({ status: false, code: 502, error: error.message });
         }
 });
 
 };
-

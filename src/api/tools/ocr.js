@@ -8,8 +8,6 @@ app.get('/tools/ocr', async (req, res) => {
                     error: 'Parameter "url" wajib diisi.'
                 })
             }
-
-            const axios = require('axios')
             const { createWorker } = require('tesseract.js')
             const { fileTypeFromBuffer } = require('file-type')
 
@@ -25,8 +23,10 @@ app.get('/tools/ocr', async (req, res) => {
             }
 
             const worker = await global.__tesseractWorkerInit
-            const img = await axios.get(url, { responseType: 'arraybuffer', timeout: 20000 })
-            const buffer = Buffer.from(img.data)
+
+            // Use shared fetch util to apply timeouts/limits and SSRF protections.
+            const data = await getBuffer(url, { timeout: 20000 })
+            const buffer = Buffer.isBuffer(data) ? data : Buffer.from(data)
 
             const ft = await fileTypeFromBuffer(buffer).catch(() => null)
             const ok = ft && ['image/png', 'image/jpeg', 'image/webp', 'image/bmp', 'image/gif'].includes(ft.mime)

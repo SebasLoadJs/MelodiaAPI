@@ -2,6 +2,72 @@ const axios = require('axios')
 const fetch = require('node-fetch')
 const { getDirectAudioUrl, getDirectVideoUrl, getInfo } = require('../../lib/ytdlp')
 
+function isAllowedMediaHost(hostname) {
+	const h = String(hostname || '').toLowerCase()
+	return (
+		h.endsWith('.googlevideo.com') ||
+		h === 'googlevideo.com' ||
+		h.endsWith('.ymcdn.org') ||
+		h === 'ymcdn.org'
+	)
+}
+
+async function streamUpstream(req, res, directUrl) {
+	let u
+	try {
+		u = new URL(String(directUrl))
+	} catch {
+		res.status(502)
+		return res.end('Bad upstream URL')
+	}
+	if (!isAllowedMediaHost(u.hostname)) {
+		res.status(502)
+		return res.end('Upstream host not allowed')
+	}
+	const range = req.headers.range
+	let upstream
+	try {
+		upstream = await axios({
+			method: 'GET',
+			url: u.toString(),
+			headers: {
+				'User-Agent':
+					'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+				Accept: '*/*',
+				...(range ? { Range: range } : {})
+			},
+			responseType: 'stream',
+			timeout: 20000,
+			maxRedirects: 5,
+			validateStatus: (s) => s >= 200 && s < 400
+		})
+	} catch (e) {
+		const status = e && e.response ? e.response.status : 502
+		res.status(status)
+		return res.end('Upstream error')
+	}
+
+	const h = upstream.headers || {}
+	if (h['content-type']) res.setHeader('Content-Type', h['content-type'])
+	if (h['content-length']) res.setHeader('Content-Length', h['content-length'])
+	if (h['accept-ranges']) res.setHeader('Accept-Ranges', h['accept-ranges'])
+	if (h['content-range']) res.setHeader('Content-Range', h['content-range'])
+	if (h['etag']) res.setHeader('ETag', h['etag'])
+	if (h['last-modified']) res.setHeader('Last-Modified', h['last-modified'])
+	res.setHeader('Cache-Control', 'no-store')
+
+	res.status(upstream.status || (range ? 206 : 200))
+
+	upstream.data.on('error', () => {
+		try { res.destroy() } catch { }
+	})
+	req.on('close', () => {
+		try { upstream.data.destroy() } catch { }
+	})
+
+	return upstream.data.pipe(res)
+}
+
 async function resolveRedirectOnce(url) {
   try {
     const res = await axios.get(url, {
@@ -61,6 +127,8 @@ app.get('/download/ytdl-v2', async (req, res) => {
             let mp4Url = null
             let info = {}
             const base = `${req.protocol}://${req.get('host')}`
+            const raw = String(req.query.raw || '') === '1'
+            const type = String(req.query.type || '').toLowerCase()
             try {
               const [mp3Direct, mp4Direct] = await Promise.all([
                 getDirectAudioUrl(url),
@@ -86,6 +154,13 @@ app.get('/download/ytdl-v2', async (req, res) => {
               mp4Url = mp4.url
               info = { title: mp3.title || mp4.title || null, id: mp3.id || mp4.id || null }
             }
+
+			if (raw) {
+				const direct = type === 'mp4' ? mp4Url : mp3Url
+				if (!direct) return res.status(502).end('No direct url')
+				return streamUpstream(req, res, direct)
+			}
+
             res.status(200).json({
                 status: true,
                 result: {
@@ -96,8 +171,8 @@ app.get('/download/ytdl-v2', async (req, res) => {
                     duration: typeof info.duration === 'number' ? info.duration : null
                   },
                   download: {
-                    mp3: mp3Url,
-                    mp4: mp4Url
+					mp3: `${base}/download/ytdl-v2?url=${encodeURIComponent(String(url || ''))}&type=mp3&raw=1`,
+					mp4: `${base}/download/ytdl-v2?url=${encodeURIComponent(String(url || ''))}&type=mp4&raw=1`
                   }
                 }
             });
