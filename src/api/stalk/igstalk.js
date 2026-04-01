@@ -141,7 +141,8 @@ app.get('/stalk/instagram', async (req, res) => {
                 result: results.metadata
             });
         } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
+            const msg = (error && (error.message || error.msg)) ? (error.message || error.msg) : 'Upstream error'
+            return res.status(502).json({ status: false, code: 502, error: msg })
         }
 });
 

@@ -2,10 +2,20 @@ const axios = require('axios');
 const qs = require('qs');
 const cheerio = require('cheerio');
 
+function normalizeHttpUrl(input) {
+  const raw = String(input || '').trim();
+  if (!raw) return '';
+  if (/^https?:\/\//i.test(raw)) return raw;
+  return 'https://' + raw;
+}
+
 async function snackvideo(url) {
+  const inputUrl = normalizeHttpUrl(url);
+  if (!inputUrl) throw new Error('Parametro "url" es requerido.');
+
   let data = qs.stringify({
     'ic-request': 'true',
-    'id': url,
+    'id': inputUrl,
     'locale': 'id',
     'ic-element-id': 'main_page_form',
     'ic-id': '1',
@@ -37,34 +47,49 @@ async function snackvideo(url) {
       'te': 'trailers',
       'Cookie': '_ga_TBLWJYRGPZ=GS1.1.1736227224.1.1.1736227279.0.0.0; _ga=GA1.1.1194697262.1736227224'
     },
-    data: data
+    data: data,
+    timeout: 20000,
+    maxRedirects: 5,
+    maxContentLength: 1024 * 1024 * 5,
+    validateStatus: (s) => s >= 200 && s < 400
   };
 
-  try {
-    const response = await axios.request(config);
-    const $ = cheerio.load(response.data);
-    const downloadUrl = $('.download_link.without_watermark').attr('href');
-    const thumbnail = $('.img_thumb img').attr('src');
-    return {
-      thumbnail: thumbnail || 'Thumbnail not found',
-      downloadUrl: downloadUrl || 'Download URL not found'
-    };
-  } catch (error) {
-    console.error('Error:', error);
+  const response = await axios.request(config);
+  const $ = cheerio.load(String(response.data || ''));
+
+  // Prefer without watermark, fallback to any download link.
+  const downloadUrl =
+    $('.download_link.without_watermark').attr('href')
+    || $('.download_link').first().attr('href')
+    || '';
+  const thumbnail = $('.img_thumb img').attr('src') || null;
+
+  if (!downloadUrl) {
+    throw new Error('No se pudo extraer el link de descarga de SnackVideo.');
   }
+
+  return {
+    thumbnail,
+    downloadUrl,
+    url: downloadUrl
+  };
 }
 
 module.exports = function (app) {
 app.get('/download/snackvideo', async (req, res) => {
        const { url } = req.query
-        try {
-            const results = await snackvideo(url);
-            res.status(200).json({
-                status: true,
-                result: results
+         try {
+             const results = await snackvideo(url);
+             res.status(200).json({
+                 status: true,
+                 result: results
+             });
+         } catch (error) {
+            res.status(502).json({
+              status: false,
+              code: 502,
+              error: error && error.message ? error.message : 'Downloader fallo'
             });
-        } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
-        }
+         }
 });
 }

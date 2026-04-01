@@ -21,7 +21,7 @@ app.get('/download/gdrive', async (req, res) => {
        const { url } = req.query
         try {          
             if (!url) {
-              return res.status(500).json({ status: false, error: 'Parametro "url" es requerido.' });
+              return res.status(400).json({ status: false, code: 400, error: 'Parametro "url" es requerido.' });
             }
 
             const results = await withTimeout(api.Drive(url), 10000);

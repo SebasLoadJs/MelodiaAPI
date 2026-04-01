@@ -1,6 +1,13 @@
 const axios = require('axios')
 const { getDirectAudioUrl, getDirectVideoUrl, getInfo } = require('../../lib/ytdlp')
 
+function apiError(res, err, opts = {}) {
+	if (typeof sendApiError === 'function') return sendApiError(res, err, opts)
+	const status = Number(opts && opts.status) || 500
+	const msg = err && err.message ? String(err.message) : 'Internal Error'
+	return res.status(status).json({ status: false, code: status, error: msg })
+}
+
 function isAllowedMediaHost(hostname) {
 	const h = String(hostname || '').toLowerCase()
 	return (
@@ -16,12 +23,18 @@ async function streamUpstream(req, res, directUrl) {
 	try {
 		u = new URL(String(directUrl))
 	} catch {
-		res.status(502)
-		return res.end('Bad upstream URL')
+		return res.status(502).json({
+			status: false,
+			code: 502,
+			error: 'Bad upstream URL'
+		})
 	}
 	if (!isAllowedMediaHost(u.hostname)) {
-		res.status(502)
-		return res.end('Upstream host not allowed')
+		return res.status(502).json({
+			status: false,
+			code: 502,
+			error: 'Upstream host not allowed'
+		})
 	}
 	const range = req.headers.range
 	let upstream
@@ -42,8 +55,12 @@ async function streamUpstream(req, res, directUrl) {
 		})
 	} catch (e) {
 		const status = e && e.response ? e.response.status : 502
-		res.status(status)
-		return res.end('Upstream error')
+		const code = status === 404 ? 404 : 502
+		return res.status(code).json({
+			status: false,
+			code,
+			error: 'Upstream error'
+		})
 	}
 
 	const h = upstream.headers || {}
@@ -146,7 +163,7 @@ app.get('/download/ytdl', async (req, res) => {
 					direct = type === 'mp4' ? results.mp4 : results.mp3
 					if (direct) direct = await resolveRedirectOnce(direct)
 				}
-				if (!direct) return res.status(502).end('No direct url')
+				if (!direct) return apiError(res, new Error('No direct url'), { status: 502, upstream: true })
 				return streamUpstream(req, res, direct)
 			}
 
@@ -183,8 +200,9 @@ app.get('/download/ytdl', async (req, res) => {
                 });
             }
 
-        } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
-        }
-});
+		} catch (error) {
+			const msg = error && error.message ? error.message : 'Upstream error'
+			return res.status(502).json({ status: false, code: 502, error: msg })
+		}
+	});
 }

@@ -29,13 +29,23 @@ const headList = {
 }
 
 async function fetchContent(url, method = "GET", data = null) {
-  return await fetch(url, {
-    method: method,
-    headers: headList,
-    ...(data ? {
-      body: data
-    } : {})
-  })
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+  const t = controller ? setTimeout(() => controller.abort(), 20000) : null
+  try {
+    const resp = await fetch(url, {
+      method: method,
+      headers: headList,
+      ...(data ? { body: data } : {}),
+      signal: controller ? controller.signal : undefined
+    })
+    if (!resp || !resp.ok) {
+      const code = resp ? resp.status : 0
+      throw new Error(`HTTP ${code || 'error'}`)
+    }
+    return resp
+  } finally {
+    if (t) clearTimeout(t)
+  }
 }
 
 async function initData() {
@@ -227,7 +237,7 @@ async function getDataToken(url) {
 
 async function getInfo(url) {
   const dt = await getDataToken(url);
-  console.log(dt.vEncodeURIComponent);
+  // console.log(dt.vEncodeURIComponent);
   const payload = {
     "url": dt.vEncodeURIComponent,
     "_sig": dt._sig,
@@ -291,7 +301,7 @@ app.get('/download/9xbuddy', async (req, res) => {
               });
             }
         } catch (error) {
-            res.status(500).json({ status: false, error: error.message });
+            res.status(502).json({ status: false, code: 502, error: error.message });
         }
 })
 
@@ -300,6 +310,17 @@ app.get('/download/doodstream', async (req, res) => {
         try {
             if (!url) {
               return res.status(400).json({ status: false, error: 'Parametro "url" es requerido.' });
+            }
+
+            // Basic URL validation: keep this endpoint limited to dood.* hosts.
+            try {
+              const u = new URL(String(url))
+              const host = String(u.hostname || '').toLowerCase()
+              if (!host.includes('dood')) {
+                return res.status(400).json({ status: false, code: 400, error: 'Solo se permiten URLs de Doodstream.' })
+              }
+            } catch {
+              return res.status(400).json({ status: false, code: 400, error: 'URL invalida.' })
             }
 
             // Prefer yt-dlp, fallback to 9xbuddy flow.
@@ -325,7 +346,7 @@ app.get('/download/doodstream', async (req, res) => {
               });
             }
         } catch (error) {
-            res.status(500).json({ status: false, error: error.message });
+            res.status(502).json({ status: false, code: 502, error: error.message });
         }
 })
 }

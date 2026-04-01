@@ -1,6 +1,14 @@
 module.exports = function (app) {
   app.get('/tools/urlcodec', async (req, res) => {
-    const { text = '', mode = 'encode' } = req.query;
+    const { text, mode = 'encode' } = req.query;
+
+    if (!text) {
+      return res.status(400).json({
+        status: false,
+        code: 400,
+        error: 'Parametro "text" es requerido.'
+      })
+    }
     const value = String(text);
     const normalized = String(mode).toLowerCase();
 

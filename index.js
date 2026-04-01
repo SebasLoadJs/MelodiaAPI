@@ -1,20 +1,1014 @@
 const express = require('express');
+const http = require('http');
 const chalk = require('chalk');
 const fs = require('fs');
 const cors = require('cors');
 const path = require('path');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
+const pinoHttp = require('pino-http');
+const { Server: SocketIOServer } = require('socket.io');
+const { z } = require('zod');
+
+// Load environment variables from .env (if present)
+require('dotenv').config({ path: path.join(__dirname, '.env') })
+
+const crypto = require('crypto');
+const multer = require('multer');
 require("./function.js")
+const { createAuth } = require('./src/lib/webAuth')
+const notifications = require('./src/lib/notifications')
+const userStore = require('./src/lib/userStore')
+const apiKeys = require('./src/lib/apiKeys')
+const billing = require('./src/lib/billing')
+const monitor = require('./src/lib/monitor')
+const { query, tx } = require('./src/lib/db')
+const { getSessionFromCookieHeader } = require('./src/lib/session')
 
 const app = express();
 const PORT = process.env.PORT || 4000;
 
-app.enable("trust proxy");
+// Nginx sits in front; trust one proxy hop.
+app.set('trust proxy', 1);
 app.set("json spaces", 2);
+app.disable('x-powered-by');
+
+app.use(
+  pinoHttp({
+    autoLogging: false,
+    quietReqLogger: true
+  })
+)
+
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+    crossOriginEmbedderPolicy: false
+  })
+)
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 app.use(cors());
-app.use('/', express.static(path.join(__dirname, 'api-page')));
+
+// Uploaded assets
+const uploadsRoot = path.join(__dirname, 'data', 'uploads')
+app.use('/uploads', express.static(uploadsRoot, { index: false, dotfiles: 'deny', maxAge: '7d' }))
+
+const webAuth = createAuth()
+app.use(webAuth.requireWebAuth(isApiPath))
+
+function requireRole(roles) {
+    const wanted = new Set((Array.isArray(roles) ? roles : [roles]).map((r) => String(r || '').toLowerCase()))
+    return (req, res, next) => {
+        const s = req.webSession || null
+        if (!s || !s.uid) return res.status(401).json({ status: false, code: 401, error: 'Unauthorized' })
+        const role = String(s.role || 'user').toLowerCase()
+        if (!wanted.has(role)) return res.status(403).json({ status: false, code: 403, error: 'Forbidden' })
+        return next()
+    }
+}
+
+app.get('/healthz', (req, res) => res.status(200).send('ok'))
+app.get('/logout', webAuth.logoutHandler)
+app.post('/login', webAuth.loginUserHandler)
+app.get('/login', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    res.sendFile(path.join(__dirname, 'api-page', 'login.html'))
+})
+
+// Separate login routes for developer/owner (same page, different label)
+app.get('/dev/login', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    res.sendFile(path.join(__dirname, 'api-page', 'login.html'))
+})
+app.post('/dev/login', webAuth.loginDevHandler)
+app.get('/owner/login', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    res.sendFile(path.join(__dirname, 'api-page', 'login.html'))
+})
+app.post('/owner/login', webAuth.loginOwnerHandler)
+
+app.post('/register', webAuth.registerHandler)
+app.get('/register', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    res.sendFile(path.join(__dirname, 'api-page', 'register.html'))
+})
+
+app.post('/forgot', webAuth.forgotHandler)
+app.get('/forgot', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    res.sendFile(path.join(__dirname, 'api-page', 'forgot.html'))
+})
+
+app.post('/reset', webAuth.resetHandler)
+app.get('/reset', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    res.sendFile(path.join(__dirname, 'api-page', 'reset.html'))
+})
+
+// In-app notifications (requires web auth)
+app.get('/me', async (req, res) => {
+    const s = req.webSession || null
+    if (!s || !s.uid) return res.status(401).json({ status: false, code: 401, error: 'Unauthorized' })
+
+    const special = String(s.uid)
+    if (special === 'admin' || special === 'owner' || special === 'developer') {
+        const role = String(s.role || (special === 'developer' ? 'developer' : 'owner'))
+        return res.json({
+            status: true,
+            result: {
+                uid: special,
+                email: null,
+                name: role === 'developer' ? 'Developer' : 'Owner',
+                avatarUrl: null,
+                role,
+                readOnly: true,
+                canManageApiKeys: role === 'owner'
+            }
+        })
+    }
+
+    const u = await userStore.getUserById(s.uid)
+    if (!u) return res.status(401).json({ status: false, code: 401, error: 'Unauthorized' })
+
+    return res.json({
+        status: true,
+        result: {
+            uid: u.id,
+            email: u.email,
+            name: u.name,
+            avatarUrl: u.avatarUrl,
+            role: u.role,
+            createdAt: u.createdAt,
+            updatedAt: u.updatedAt,
+            readOnly: false,
+            canManageApiKeys: true
+        }
+    })
+})
+
+app.post('/me/profile', async (req, res) => {
+    const s = req.webSession || null
+    if (!s || !s.uid) return res.status(401).json({ status: false, code: 401, error: 'Unauthorized' })
+    if (s.uid === 'admin' || s.uid === 'owner' || s.uid === 'developer') return res.status(403).json({ status: false, code: 403, error: 'Forbidden' })
+
+    try {
+        const name = req.body && Object.prototype.hasOwnProperty.call(req.body, 'name') ? req.body.name : undefined
+        const avatarUrl = req.body && Object.prototype.hasOwnProperty.call(req.body, 'avatarUrl') ? req.body.avatarUrl : undefined
+        const u = await userStore.updateUserProfileById(s.uid, { name, avatarUrl })
+
+        await notifications
+          .createNotification(s.uid, {
+            type: 'success',
+            title: 'Perfil actualizado',
+            body: 'Tus cambios se guardaron.',
+            kind: 'profile'
+          })
+          .catch(() => {})
+
+        return res.json({ status: true, result: u })
+    } catch (e) {
+        return res.status(400).json({ status: false, code: 400, error: e && e.message ? e.message : 'Bad Request' })
+    }
+})
+
+async function ensureInternalUserRow(uid, role) {
+    const id = String(uid || '').trim()
+    if (!id) throw new Error('Missing userId')
+
+    const existing = await query('SELECT id FROM users WHERE id = $1 LIMIT 1', [id])
+    if (existing && existing.rowCount) return { id, existed: true }
+
+    const baseEmail = `${id}@internal.invalid`
+    const safeRole = String(role || 'user').toLowerCase()
+    const name = safeRole === 'owner' ? 'Owner' : (safeRole === 'developer' ? 'Developer' : 'Internal')
+    const algo = 'disabled'
+    const salt = crypto.randomBytes(16).toString('hex')
+    const hash = crypto.randomBytes(32).toString('hex')
+
+    async function tryInsert(email) {
+        await query(
+            `INSERT INTO users (
+               id, email, name, avatar_url, role,
+               password_algo, password_salt, password_hash,
+               created_at, updated_at
+             ) VALUES (
+               $1,$2,$3,NULL,$4,$5,$6,$7, now(), now()
+             )
+             ON CONFLICT (id) DO NOTHING`,
+            [id, String(email || '').trim(), name, safeRole, algo, salt, hash]
+        )
+    }
+
+    try {
+        await tryInsert(baseEmail)
+    } catch (e) {
+        // Email conflict
+        if (e && String(e.code) === '23505') {
+            const email = `${id}+${crypto.randomBytes(6).toString('hex')}@internal.invalid`
+            await tryInsert(email)
+        } else {
+            throw e
+        }
+    }
+
+    return { id, existed: false }
+}
+
+// API Keys (per-user)
+app.get('/me/api-keys', async (req, res) => {
+    const s = req.webSession || null
+    if (!s || !s.uid) return res.status(401).json({ status: false, code: 401, error: 'Unauthorized' })
+    if (s.uid === 'developer') {
+        return res.status(403).json({ status: false, code: 403, error: 'Forbidden' })
+    }
+
+    try {
+        const monthStart = billing.monthStartDate()
+        const keys = await apiKeys.listKeys(s.uid, { monthStart })
+        return res.json({ status: true, result: { monthStart, keys } })
+    } catch (e) {
+        return res.status(500).json({ status: false, code: 500, error: e && e.message ? e.message : 'Internal Error' })
+    }
+})
+
+app.post('/me/api-keys', async (req, res) => {
+    const s = req.webSession || null
+    if (!s || !s.uid) return res.status(401).json({ status: false, code: 401, error: 'Unauthorized' })
+    if (s.uid === 'developer') {
+        return res.status(403).json({ status: false, code: 403, error: 'Forbidden' })
+    }
+
+    try {
+        const sid = String(s.uid)
+        const srole = String(s.role || 'user').toLowerCase()
+        if (sid === 'owner' || (sid === 'admin' && srole === 'owner')) {
+            await ensureInternalUserRow(sid, srole)
+        }
+
+        const label = req.body && Object.prototype.hasOwnProperty.call(req.body, 'label') ? req.body.label : null
+        const customKey = req.body && Object.prototype.hasOwnProperty.call(req.body, 'customKey') ? req.body.customKey : null
+        const length = req.body && Object.prototype.hasOwnProperty.call(req.body, 'length') ? req.body.length : null
+
+        const created = await apiKeys.createKey(s.uid, { label, customKey, length })
+        return res.json({
+            status: true,
+            result: {
+                id: created.id,
+                label: created.label,
+                prefix: created.prefix,
+                // Show only once
+                apiKey: created.secret
+            }
+        })
+    } catch (e) {
+        const msg = e && e.message ? e.message : 'Bad Request'
+        const code = msg === 'API key ya existe' ? 409 : 400
+        return res.status(code).json({ status: false, code, error: msg })
+    }
+})
+
+app.post('/me/api-keys/:id/revoke', async (req, res) => {
+    const s = req.webSession || null
+    if (!s || !s.uid) return res.status(401).json({ status: false, code: 401, error: 'Unauthorized' })
+    if (s.uid === 'developer') {
+        return res.status(403).json({ status: false, code: 403, error: 'Forbidden' })
+    }
+
+    const ok = await apiKeys.revokeKey(s.uid, req.params.id)
+    if (!ok) return res.status(404).json({ status: false, code: 404, error: 'Not Found' })
+    return res.json({ status: true, result: { revoked: true } })
+})
+
+app.post('/me/api-keys/:id/rotate', async (req, res) => {
+    const s = req.webSession || null
+    if (!s || !s.uid) return res.status(401).json({ status: false, code: 401, error: 'Unauthorized' })
+    if (s.uid === 'developer') {
+        return res.status(403).json({ status: false, code: 403, error: 'Forbidden' })
+    }
+
+    try {
+        const customKey = req.body && Object.prototype.hasOwnProperty.call(req.body, 'customKey') ? req.body.customKey : null
+        const length = req.body && Object.prototype.hasOwnProperty.call(req.body, 'length') ? req.body.length : null
+
+        const rotated = await apiKeys.rotateKey(s.uid, req.params.id, { customKey, length })
+        return res.json({ status: true, result: { id: rotated.id, prefix: rotated.prefix, apiKey: rotated.secret } })
+    } catch (e) {
+        const msg = e && e.message ? e.message : 'Bad Request'
+        const code = msg === 'Not Found' ? 404 : (msg === 'API key ya existe' ? 409 : 400)
+        return res.status(code).json({ status: false, code, error: msg })
+    }
+})
+
+app.post('/me/api-keys/revoke-by-key', async (req, res) => {
+    const s = req.webSession || null
+    if (!s || !s.uid) return res.status(401).json({ status: false, code: 401, error: 'Unauthorized' })
+    if (s.uid === 'developer') {
+        return res.status(403).json({ status: false, code: 403, error: 'Forbidden' })
+    }
+
+    const apiKey = req.body && (req.body.apiKey || req.body.apikey || req.body.key)
+    const out = await apiKeys.revokeBySecret(s.uid, apiKey)
+    if (!out || !out.found) return res.status(404).json({ status: false, code: 404, error: 'Not Found' })
+    return res.json({ status: true, result: { revoked: true, already: !!out.already } })
+})
+
+// Billing (minimal)
+app.get('/billing/plans', async (req, res) => {
+    const s = req.webSession || null
+    if (!s || !s.uid) return res.status(401).json({ status: false, code: 401, error: 'Unauthorized' })
+    const plans = await billing.listPlans({ activeOnly: true })
+    return res.json({ status: true, result: { plans } })
+})
+
+// Staff: manage plans (manual billing)
+app.get('/admin/plans', requireRole(['owner', 'developer']), async (req, res) => {
+    const plans = await billing.listPlans({ activeOnly: false })
+
+    // Add subscriber counts (best effort)
+    const counts = await query(
+        `SELECT plan_id,
+                COUNT(*)::int AS total,
+                SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END)::int AS active
+           FROM user_subscriptions
+          GROUP BY plan_id`
+    ).catch(() => null)
+
+    const map = new Map()
+    if (counts && counts.rows) {
+        for (const row of counts.rows) {
+            map.set(String(row.plan_id), { total: Number(row.total || 0), active: Number(row.active || 0) })
+        }
+    }
+
+    const withCounts = plans.map((p) => ({
+        ...p,
+        subscribers: map.get(String(p.id)) || { total: 0, active: 0 }
+    }))
+
+    return res.json({ status: true, result: { plans: withCounts } })
+})
+
+app.post('/admin/plans', requireRole(['owner', 'developer']), async (req, res) => {
+    const body = req.body && typeof req.body === 'object' ? req.body : {}
+
+    const schema = z.object({
+        id: z.string().min(2).max(32),
+        name: z.string().min(1).max(120),
+        description: z.string().max(600).optional().nullable(),
+        currency: z.string().min(1).max(12).optional().nullable(),
+        price: z.union([z.number(), z.string()]).optional().nullable(),
+        priceCents: z.number().int().min(0).optional().nullable(),
+        monthlyRequestLimit: z.number().int().min(0).optional().nullable(),
+        active: z.boolean().optional(),
+        sortOrder: z.number().int().optional()
+    })
+
+    const parsed = schema.safeParse(body)
+    if (!parsed.success) {
+        return res.status(400).json({ status: false, code: 400, error: 'Bad Request', details: parsed.error.issues })
+    }
+
+    const d = parsed.data
+    const id = String(d.id).trim().toLowerCase()
+    if (!/^[a-z][a-z0-9_-]{1,31}$/.test(id)) {
+        return res.status(400).json({ status: false, code: 400, error: 'id invalido (usa letras/numeros/_/-)' })
+    }
+
+    const name = String(d.name).trim()
+    const description = d.description === null || typeof d.description === 'undefined' ? null : String(d.description)
+    const currency = d.currency ? String(d.currency).trim().toUpperCase() : 'USD'
+    const active = typeof d.active === 'boolean' ? d.active : true
+    const sortOrder = Number.isFinite(d.sortOrder) ? Number(d.sortOrder) : 0
+
+    let priceCents = 0
+    if (Object.prototype.hasOwnProperty.call(d, 'priceCents') && d.priceCents !== null && typeof d.priceCents !== 'undefined') {
+        priceCents = Number(d.priceCents)
+    } else if (Object.prototype.hasOwnProperty.call(d, 'price') && d.price !== null && typeof d.price !== 'undefined') {
+        const n = Number(d.price)
+        if (!Number.isFinite(n) || n < 0) {
+            return res.status(400).json({ status: false, code: 400, error: 'price invalido' })
+        }
+        priceCents = Math.round(n * 100)
+    }
+
+    const limit = (Object.prototype.hasOwnProperty.call(d, 'monthlyRequestLimit'))
+        ? (d.monthlyRequestLimit === null ? null : Number(d.monthlyRequestLimit))
+        : null
+
+    try {
+        await query(
+            `INSERT INTO api_plans (id, name, description, currency, price_cents, monthly_request_limit, active, sort_order)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+            [id, name, description, currency, priceCents, limit, active, sortOrder]
+        )
+    } catch (e) {
+        if (e && String(e.code) === '23505') {
+            return res.status(409).json({ status: false, code: 409, error: 'Plan ya existe' })
+        }
+        return res.status(500).json({ status: false, code: 500, error: e && e.message ? e.message : 'Internal Error' })
+    }
+
+    const plans = await billing.listPlans({ activeOnly: false })
+    return res.json({ status: true, result: { plans } })
+})
+
+app.post('/admin/plans/:id', requireRole(['owner', 'developer']), async (req, res) => {
+    const planId = String(req.params.id || '').trim()
+    if (!planId) return res.status(400).json({ status: false, code: 400, error: 'Bad Request' })
+
+    const body = req.body && typeof req.body === 'object' ? req.body : {}
+    const updates = {}
+
+    if (Object.prototype.hasOwnProperty.call(body, 'name')) updates.name = body.name
+    if (Object.prototype.hasOwnProperty.call(body, 'description')) updates.description = body.description
+    if (Object.prototype.hasOwnProperty.call(body, 'currency')) updates.currency = body.currency
+    if (Object.prototype.hasOwnProperty.call(body, 'price')) updates.price = body.price
+    if (Object.prototype.hasOwnProperty.call(body, 'priceCents')) updates.priceCents = body.priceCents
+    if (Object.prototype.hasOwnProperty.call(body, 'monthlyRequestLimit')) updates.monthlyRequestLimit = body.monthlyRequestLimit
+
+    const schema = z
+        .object({
+            name: z.string().min(1).max(120).nullable().optional(),
+            description: z.string().max(600).nullable().optional(),
+            currency: z.string().min(1).max(12).nullable().optional(),
+            price: z.union([z.number(), z.string()]).nullable().optional(),
+            priceCents: z.number().int().min(0).nullable().optional(),
+            monthlyRequestLimit: z.number().int().min(0).nullable().optional(),
+            active: z.boolean().optional(),
+            sortOrder: z.number().int().optional()
+        })
+        .strict()
+
+    const parsed = schema.safeParse(updates)
+    if (!parsed.success) {
+        return res.status(400).json({ status: false, code: 400, error: 'Bad Request', details: parsed.error.issues })
+    }
+
+    const d = parsed.data
+    const sets = []
+    const vals = [planId]
+    let i = 2
+
+    if (Object.prototype.hasOwnProperty.call(d, 'name')) {
+        const v = d.name === null ? null : String(d.name).trim()
+        if (!v) return res.status(400).json({ status: false, code: 400, error: 'name requerido' })
+        sets.push(`name = $${i++}`)
+        vals.push(v)
+    }
+    if (Object.prototype.hasOwnProperty.call(d, 'description')) {
+        sets.push(`description = $${i++}`)
+        vals.push(d.description === null ? null : String(d.description))
+    }
+    if (Object.prototype.hasOwnProperty.call(d, 'currency')) {
+        const v = d.currency === null ? null : String(d.currency).trim().toUpperCase()
+        if (!v) return res.status(400).json({ status: false, code: 400, error: 'currency requerida' })
+        sets.push(`currency = $${i++}`)
+        vals.push(v)
+    }
+
+    if (Object.prototype.hasOwnProperty.call(d, 'priceCents')) {
+        sets.push(`price_cents = $${i++}`)
+        vals.push(d.priceCents === null ? 0 : Number(d.priceCents))
+    } else if (Object.prototype.hasOwnProperty.call(d, 'price')) {
+        const raw = d.price
+        const n = raw === null ? 0 : Number(raw)
+        if (!Number.isFinite(n) || n < 0) {
+            return res.status(400).json({ status: false, code: 400, error: 'price invalido' })
+        }
+        const cents = Math.round(n * 100)
+        sets.push(`price_cents = $${i++}`)
+        vals.push(cents)
+    }
+
+    if (Object.prototype.hasOwnProperty.call(d, 'monthlyRequestLimit')) {
+        sets.push(`monthly_request_limit = $${i++}`)
+        vals.push(d.monthlyRequestLimit === null ? null : Number(d.monthlyRequestLimit))
+    }
+
+    if (Object.prototype.hasOwnProperty.call(d, 'active')) {
+        sets.push(`active = $${i++}`)
+        vals.push(!!d.active)
+    }
+
+    if (Object.prototype.hasOwnProperty.call(d, 'sortOrder')) {
+        sets.push(`sort_order = $${i++}`)
+        vals.push(Number(d.sortOrder || 0))
+    }
+
+    if (!sets.length) {
+        return res.status(400).json({ status: false, code: 400, error: 'No updates' })
+    }
+
+    sets.push('updated_at = now()')
+
+    const r = await query(
+        `UPDATE api_plans
+            SET ${sets.join(', ')}
+          WHERE id = $1
+          RETURNING id`,
+        vals
+    )
+
+    if (!r.rowCount) return res.status(404).json({ status: false, code: 404, error: 'Not Found' })
+    const plans = await billing.listPlans({ activeOnly: false })
+    return res.json({ status: true, result: { plans } })
+})
+
+app.get('/me/billing', async (req, res) => {
+    const s = req.webSession || null
+    if (!s || !s.uid) return res.status(401).json({ status: false, code: 401, error: 'Unauthorized' })
+
+    const role = String(s.role || '').toLowerCase()
+    if (isSpecialUserId(String(s.uid)) || role === 'owner' || role === 'developer') {
+        try {
+            const uid = String(s.uid)
+            const r = role || (uid === 'developer' ? 'developer' : 'owner')
+            await ensureInternalUserRow(uid, r).catch(() => {})
+            const usage = await billing.getMonthlyUsage(uid)
+            return res.json({
+                status: true,
+                result: {
+                    plan: { id: 'internal', name: 'Internal', monthlyRequestLimit: null },
+                    subscription: null,
+                    usage
+                }
+            })
+        } catch {
+            return res.json({ status: true, result: { plan: { id: 'internal', name: 'Internal', monthlyRequestLimit: null }, usage: { monthStart: billing.monthStartDate(), count: 0 } } })
+        }
+    }
+
+    const plan = await billing.getEffectivePlan(s.uid)
+    const sub = await billing.getUserSubscription(s.uid)
+    const usage = await billing.getMonthlyUsage(s.uid)
+    return res.json({ status: true, result: { plan, subscription: sub, usage } })
+})
+
+// Staff: list users + subscription/usage
+app.get('/admin/users', requireRole(['owner', 'developer']), async (req, res) => {
+    try {
+        const q = String(req.query.q || '').trim()
+        const limit = Math.min(200, Math.max(1, Number(req.query.limit || 50)))
+        const offset = Math.max(0, Number(req.query.offset || 0))
+        const monthStart = billing.monthStartDate()
+
+        // Hide internal pseudo-accounts from the users admin.
+        const internalIds = ['owner', 'developer', 'admin']
+
+        const values = [monthStart, limit, offset]
+        let where = `WHERE u.id NOT IN ('${internalIds.join("','")}' )`
+        if (q) {
+            values.push(`%${q}%`)
+            where += ' AND (u.email ILIKE $4 OR u.name ILIKE $4 OR u.id ILIKE $4)'
+        }
+
+        const r = await query(
+            `SELECT u.id, u.email, u.name, u.role, u.avatar_url, u.created_at, u.updated_at,
+                    COALESCE(us.plan_id, 'free') AS plan_id,
+                    us.status AS sub_status,
+                    us.current_period_start,
+                    us.current_period_end,
+                    us.cancel_at_period_end,
+                    p.name AS plan_name,
+                    p.price_cents,
+                    p.currency,
+                    p.monthly_request_limit,
+                    COALESCE(um.count, 0)::int AS month_used,
+                    COALESCE(k.keys_total, 0)::int AS keys_total,
+                    COALESCE(k.keys_active, 0)::int AS keys_active
+               FROM users u
+               LEFT JOIN user_subscriptions us
+                 ON us.user_id = u.id
+               LEFT JOIN api_plans p
+                 ON p.id = COALESCE(us.plan_id, 'free')
+               LEFT JOIN (
+                 SELECT user_id,
+                        COUNT(*)::int AS keys_total,
+                        SUM(CASE WHEN revoked_at IS NULL THEN 1 ELSE 0 END)::int AS keys_active
+                   FROM api_keys
+                  GROUP BY user_id
+               ) k
+                 ON k.user_id = u.id
+               LEFT JOIN api_usage_monthly_user um
+                 ON um.user_id = u.id AND um.month_start = $1::date
+               ${where}
+              ORDER BY u.created_at DESC
+              LIMIT $2 OFFSET $3`,
+            values
+        )
+
+        const countValues = []
+        let countWhere = `WHERE u.id NOT IN ('${internalIds.join("','")}' )`
+        if (q) {
+            countValues.push(`%${q}%`)
+            countWhere += ' AND (u.email ILIKE $1 OR u.name ILIKE $1 OR u.id ILIKE $1)'
+        }
+        const c = await query(`SELECT COUNT(*)::int AS c FROM users u ${countWhere}`, countValues)
+        const total = Number((c.rows[0] && c.rows[0].c) || 0)
+
+        const users = r.rows.map((u) => ({
+            id: String(u.id),
+            email: String(u.email),
+            name: u.name ? String(u.name) : null,
+            role: u.role ? String(u.role) : 'user',
+            avatarUrl: u.avatar_url ? String(u.avatar_url) : null,
+            createdAt: u.created_at ? new Date(u.created_at).toISOString() : null,
+            updatedAt: u.updated_at ? new Date(u.updated_at).toISOString() : null,
+            plan: {
+                id: String(u.plan_id || 'free'),
+                name: u.plan_name ? String(u.plan_name) : 'Free',
+                currency: u.currency ? String(u.currency) : 'USD',
+                priceCents: Number(u.price_cents || 0),
+                monthlyRequestLimit: (u.monthly_request_limit === null || typeof u.monthly_request_limit === 'undefined')
+                    ? null
+                    : Number(u.monthly_request_limit)
+            },
+            subscription: {
+                status: u.sub_status ? String(u.sub_status) : null,
+                currentPeriodStart: u.current_period_start ? new Date(u.current_period_start).toISOString() : null,
+                currentPeriodEnd: u.current_period_end ? new Date(u.current_period_end).toISOString() : null,
+                cancelAtPeriodEnd: !!u.cancel_at_period_end
+            },
+            usage: {
+                monthStart,
+                used: Number(u.month_used || 0)
+            },
+            apiKeys: {
+                total: Number(u.keys_total || 0),
+                active: Number(u.keys_active || 0)
+            }
+        }))
+
+        return res.json({ status: true, result: { monthStart, total, limit, offset, users } })
+    } catch (e) {
+        return res.status(500).json({ status: false, code: 500, error: e && e.message ? e.message : 'Internal Error' })
+    }
+})
+
+// Staff: revoke all API keys for a user
+app.post('/admin/users/:id/api-keys/revoke-all', requireRole(['owner', 'developer']), async (req, res) => {
+    const uid = String(req.params.id || '')
+    if (!uid) return res.status(400).json({ status: false, code: 400, error: 'Bad Request' })
+
+    try {
+        const r = await query(
+            `UPDATE api_keys
+                SET revoked_at = COALESCE(revoked_at, now())
+              WHERE user_id = $1 AND revoked_at IS NULL`,
+            [uid]
+        )
+        return res.json({ status: true, result: { revoked: Number(r.rowCount || 0) } })
+    } catch (e) {
+        return res.status(500).json({ status: false, code: 500, error: e && e.message ? e.message : 'Internal Error' })
+    }
+})
+
+// Owner: delete a user account (destructive)
+app.post('/admin/users/:id/delete', requireRole('owner'), async (req, res) => {
+    const uid = String(req.params.id || '')
+    if (!uid) return res.status(400).json({ status: false, code: 400, error: 'Bad Request' })
+
+    if (isSpecialUserId(uid)) {
+        return res.status(403).json({ status: false, code: 403, error: 'Forbidden' })
+    }
+
+    try {
+        const out = await tx(async (client) => {
+            const exists = await client.query('SELECT id, email FROM users WHERE id = $1 LIMIT 1', [uid])
+            if (!exists.rowCount) return { deleted: false }
+
+            // Cleanup auxiliary tables without FK constraints.
+            await client.query('DELETE FROM password_resets WHERE user_id = $1', [uid]).catch(() => {})
+            await client.query('DELETE FROM notification_reads WHERE user_id = $1', [uid]).catch(() => {})
+            await client.query('DELETE FROM notification_clears WHERE user_id = $1', [uid]).catch(() => {})
+            await client.query("DELETE FROM notifications WHERE scope = 'user' AND user_id = $1", [uid]).catch(() => {})
+
+            // Finally delete user (cascades to api_keys/subscriptions/usage tables).
+            await client.query('DELETE FROM users WHERE id = $1', [uid])
+            return { deleted: true, email: exists.rows[0].email }
+        })
+
+        if (!out.deleted) return res.status(404).json({ status: false, code: 404, error: 'Not Found' })
+        return res.json({ status: true, result: { deleted: true, userId: uid, email: out.email } })
+    } catch (e) {
+        return res.status(500).json({ status: false, code: 500, error: e && e.message ? e.message : 'Internal Error' })
+    }
+})
+
+app.post('/owner/billing/set-plan', requireRole(['owner', 'developer']), async (req, res) => {
+    const body = req.body || {}
+    const userId = body.userId
+    const email = body.email
+    const planId = body.planId
+    const periodEnd = body.periodEnd
+
+    let uid = userId ? String(userId) : ''
+    if (!uid && email) {
+        const u = await userStore.findUserByEmail(email)
+        uid = u && u.id ? String(u.id) : ''
+    }
+    if (!uid) return res.status(400).json({ status: false, code: 400, error: 'userId o email requerido' })
+
+    try {
+        const out = await billing.setUserPlan({ userId: uid, planId, periodEnd })
+
+        // Notify the user (best effort)
+        try {
+            const p = await billing.getPlanById(planId)
+            const planName = p && p.name ? String(p.name) : String(planId)
+            await notifications.createNotification(uid, {
+                type: 'info',
+                title: 'Suscripcion actualizada',
+                body: `Tu plan ahora es: ${planName}.`,
+                kind: 'billing'
+            })
+        } catch {
+            // ignore
+        }
+
+        return res.json({ status: true, result: out })
+    } catch (e) {
+        return res.status(400).json({ status: false, code: 400, error: e && e.message ? e.message : 'Bad Request' })
+    }
+})
+
+// Avatar upload (multipart/form-data, field: avatar)
+const avatarDir = path.join(uploadsRoot, 'avatars')
+const avatarMaxBytes = Math.max(1, Number(process.env.AVATAR_MAX_MB || 5)) * 1024 * 1024
+
+const avatarUpload = multer({
+    storage: multer.diskStorage({
+        destination: (req, file, cb) => {
+            try {
+                fs.mkdirSync(avatarDir, { recursive: true })
+                cb(null, avatarDir)
+            } catch (e) {
+                cb(e)
+            }
+        },
+        filename: (req, file, cb) => {
+            const ext = (path.extname(file.originalname || '') || '').toLowerCase()
+            const safeExt = ['.jpg', '.jpeg', '.png', '.webp', '.gif'].includes(ext) ? ext : ''
+            const name = `${Date.now()}-${crypto.randomBytes(10).toString('hex')}${safeExt}`
+            cb(null, name)
+        }
+    }),
+    limits: { fileSize: avatarMaxBytes },
+    fileFilter: (req, file, cb) => {
+        const mt = String(file.mimetype || '').toLowerCase()
+        const ok = /^image\/(jpeg|png|webp|gif)$/.test(mt)
+        if (ok) return cb(null, true)
+        if (mt === 'image/heic' || mt === 'image/heif') {
+            return cb(new Error('Formato HEIC/HEIF no soportado. Converti a JPG/PNG/WebP.'))
+        }
+        return cb(new Error('Formato no permitido. Usa JPG/PNG/WebP/GIF.'))
+    }
+})
+
+app.post('/me/avatar', (req, res) => {
+    const s = req.webSession || null
+    if (!s || !s.uid) return res.status(401).json({ status: false, code: 401, error: 'Unauthorized' })
+    if (s.uid === 'admin' || s.uid === 'owner' || s.uid === 'developer') return res.status(403).json({ status: false, code: 403, error: 'Forbidden' })
+
+    avatarUpload.single('avatar')(req, res, async (err) => {
+        if (err) {
+            const msg = err && err.message ? err.message : 'Upload failed'
+            return res.status(400).json({ status: false, code: 400, error: msg })
+        }
+        if (!req.file) return res.status(400).json({ status: false, code: 400, error: 'Archivo requerido' })
+
+        const publicUrl = `/uploads/avatars/${req.file.filename}`
+        try {
+            const u = await userStore.updateUserProfileById(s.uid, { avatarUrl: publicUrl })
+            await notifications
+              .createNotification(s.uid, {
+                type: 'success',
+                title: 'Foto actualizada',
+                body: 'Tu avatar se actualizo.',
+                kind: 'profile'
+              })
+              .catch(() => {})
+            return res.json({ status: true, result: u })
+        } catch (e) {
+            return res.status(400).json({ status: false, code: 400, error: e && e.message ? e.message : 'Bad Request' })
+        }
+    })
+})
+
+// Monitor admin APIs
+app.get('/monitor/state', requireRole(['owner', 'developer']), async (req, res) => {
+    return res.json({ status: true, result: await monitor.loadState() })
+})
+
+app.get('/monitor/targets', requireRole('owner'), async (req, res) => {
+    return res.json({ status: true, result: { targets: await monitor.loadTargets() } })
+})
+
+app.post('/monitor/targets', requireRole('owner'), async (req, res) => {
+    const t = req.body && req.body.targets
+    const targets = Array.isArray(t) ? t : []
+    await monitor.saveTargets(targets)
+    return res.json({ status: true, result: { targets: await monitor.loadTargets() } })
+})
+
+// Public status JSON (for status page / monitoring)
+app.get('/status.json', async (req, res) => {
+    try {
+        const state = await monitor.loadState()
+        const incidents = await monitor.listIncidents({ limit: 12 })
+        const b = await query(
+          `SELECT id, scope, role, type, title, body, href, created_at
+             FROM notifications
+            WHERE kind = 'broadcast' AND scope IN ('global', 'role')
+            ORDER BY created_at DESC
+            LIMIT 8`
+        )
+        const broadcasts = b.rows.map((n) => ({
+          id: n.id,
+          scope: n.scope,
+          role: n.role,
+          type: n.type,
+          title: n.title,
+          body: n.body,
+          href: n.href,
+          createdAt: n.created_at ? new Date(n.created_at).toISOString() : null
+        }))
+
+        return res.json({
+            status: true,
+            result: {
+                services: state.services || {},
+                incidents,
+                broadcasts,
+                uptime: process.uptime(),
+                totalreq: global.totalreq || 0
+            }
+        })
+    } catch (e) {
+        return res.status(500).json({
+            status: false,
+            code: 500,
+            error: e && e.message ? e.message : 'Internal Error'
+        })
+    }
+})
+
+// Owner broadcast
+const broadcastSchema = z.object({
+    type: z.enum(['info', 'success', 'warning', 'error']).default('info'),
+    title: z.string().min(1).max(120),
+    body: z.string().min(1).max(2000),
+    href: z.string().max(512).optional().nullable(),
+    audience: z.enum(['global', 'users']).default('global')
+})
+
+app.post('/owner/broadcast', requireRole('owner'), async (req, res) => {
+    const parsed = broadcastSchema.safeParse(req.body || {})
+    if (!parsed.success) {
+        return res.status(400).json({
+            status: false,
+            code: 400,
+            error: 'Bad Request',
+            details: parsed.error.issues
+        })
+    }
+
+    const payload = parsed.data
+    const href = payload.href ? String(payload.href).trim() : null
+    const input = {
+        type: payload.type,
+        title: payload.title,
+        body: payload.body,
+        href: href && href.length ? href : null,
+        kind: 'broadcast'
+    }
+
+    const created = payload.audience === 'users'
+        ? await notifications.createRole('user', input)
+        : await notifications.createGlobal(input)
+
+    const io = app.locals && app.locals.io ? app.locals.io : null
+    if (io) {
+        if (payload.audience === 'users') io.to('role:user').emit('notification:new', created)
+        else io.to('global').emit('notification:new', created)
+    }
+
+    return res.json({ status: true, result: created })
+})
+
+app.get('/notifications', async (req, res) => {
+    const s = req.webSession || null
+    if (!s || !s.uid) return res.status(401).json({ status: false, code: 401, error: 'Unauthorized' })
+    const role = String(s.role || 'user').toLowerCase()
+    const limit = Number(req.query.limit || 25)
+    const list = await notifications.listNotifications(s.uid, { limit, role })
+    const unread = await notifications.unreadCount(s.uid, { role })
+    return res.json({ status: true, result: { unread, notifications: list } })
+})
+
+app.get('/notifications/unread', async (req, res) => {
+    const s = req.webSession || null
+    if (!s || !s.uid) return res.status(401).json({ status: false, code: 401, error: 'Unauthorized' })
+    const role = String(s.role || 'user').toLowerCase()
+    return res.json({ status: true, result: { unread: await notifications.unreadCount(s.uid, { role }) } })
+})
+
+app.post('/notifications/:id/read', async (req, res) => {
+    const s = req.webSession || null
+    if (!s || !s.uid) return res.status(401).json({ status: false, code: 401, error: 'Unauthorized' })
+    const role = String(s.role || 'user').toLowerCase()
+    const updated = await notifications.markRead(s.uid, role, req.params.id)
+    if (!updated) return res.status(404).json({ status: false, code: 404, error: 'Not Found' })
+    return res.json({ status: true, result: updated })
+})
+
+app.post('/notifications/read-all', async (req, res) => {
+    const s = req.webSession || null
+    if (!s || !s.uid) return res.status(401).json({ status: false, code: 401, error: 'Unauthorized' })
+    const role = String(s.role || 'user').toLowerCase()
+    const count = await notifications.markAllRead(s.uid, role)
+    return res.json({ status: true, result: { marked: count } })
+})
+
+app.post('/notifications/clear', async (req, res) => {
+    const s = req.webSession || null
+    if (!s || !s.uid) return res.status(401).json({ status: false, code: 401, error: 'Unauthorized' })
+
+    try {
+        const out = await notifications.clearAll(s.uid)
+        return res.json({ status: true, result: out })
+    } catch (e) {
+        return res.status(500).json({
+            status: false,
+            code: 500,
+            error: e && e.message ? e.message : 'Internal Error'
+        })
+    }
+})
+
+// Realtime notifications (SSE)
+app.get('/notifications/stream', async (req, res) => {
+    const s = req.webSession || null
+    if (!s || !s.uid) return res.status(401).end()
+
+    res.status(200)
+    res.setHeader('Content-Type', 'text/event-stream')
+    res.setHeader('Cache-Control', 'no-cache, no-transform')
+    res.setHeader('Connection', 'keep-alive')
+    res.flushHeaders && res.flushHeaders()
+
+    const uid = s.uid
+    const role = String(s.role || 'user').toLowerCase()
+    let lastUnread = await notifications.unreadCount(uid, { role }).catch(() => 0)
+
+    const send = (event, data) => {
+        res.write(`event: ${event}\n`)
+        res.write(`data: ${JSON.stringify(data)}\n\n`)
+    }
+
+    send('hello', { ok: true })
+    send('unread', { unread: lastUnread })
+
+    const interval = setInterval(async () => {
+        try {
+            const current = await notifications.unreadCount(uid, { role })
+            if (current !== lastUnread) {
+                lastUnread = current
+                send('unread', { unread: current })
+            }
+        } catch {
+            // ignore
+        }
+    }, 4000)
+
+    req.on('close', () => {
+        clearInterval(interval)
+    })
+})
+
+app.use(
+  '/',
+  express.static(path.join(__dirname, 'api-page'), {
+    index: false,
+    dotfiles: 'deny',
+    // Avoid stale client caches during active development.
+    maxAge: 0,
+    setHeaders: (res, filePath) => {
+      try {
+        const p = String(filePath || '').toLowerCase()
+        if (p.endsWith('.css') || p.endsWith('.js')) {
+          // Cloudflare/browser can be aggressive with static caching.
+          // Keep UI updates visible immediately.
+          res.setHeader('Cache-Control', 'no-store')
+        }
+      } catch {
+        // ignore
+      }
+    }
+  })
+);
 
 // Expose only public assets under /src; block source folders.
 app.use(
@@ -22,6 +1016,14 @@ app.use(
   (req, res, next) => {
     try {
       const p = decodeURIComponent(req.path || '')
+      if (p === '/settings.json') {
+        // Backwards-compat: serve a safe (sanitized) settings view.
+        // Do NOT serve the raw file from /src.
+        const safe = publicSettings(settings)
+        res.setHeader('Cache-Control', 'no-store')
+        res.setHeader('Content-Type', 'application/json; charset=utf-8')
+        return res.end(JSON.stringify(safe, null, 2))
+      }
       if (p.startsWith('/api') || p.startsWith('/lib')) {
         return res.status(404).end()
       }
@@ -34,8 +1036,179 @@ app.use(
 );
 
 const settingsPath = path.join(__dirname, './src/settings.json');
-const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf-8'));
-global.apikey = settings.apiSettings.apikey
+const settingsBackupDir = path.join(__dirname, 'data', 'settings-backups')
+
+function normalizeSettings(input) {
+    const s = (input && typeof input === 'object' && !Array.isArray(input)) ? input : {}
+
+    if (!s.header || typeof s.header !== 'object' || Array.isArray(s.header)) s.header = {}
+    if (!s.apiSettings || typeof s.apiSettings !== 'object' || Array.isArray(s.apiSettings)) s.apiSettings = {}
+
+    if (typeof s.name !== 'string' || !s.name.trim()) s.name = 'MelodiaAPI'
+    if (typeof s.version !== 'string') s.version = 'v1.0.0'
+    if (typeof s.description !== 'string') s.description = ''
+    if (typeof s.bannerImage !== 'string') s.bannerImage = '/src/banner-oguricap.jpg'
+
+    if (typeof s.header.status !== 'string') s.header.status = 'Active!'
+
+    if (typeof s.apiSettings.creator !== 'string' || !s.apiSettings.creator.trim()) s.apiSettings.creator = 'Melodia'
+    if (!Array.isArray(s.apiSettings.apikey)) s.apiSettings.apikey = []
+
+    if (!Array.isArray(s.links)) s.links = []
+    if (!Array.isArray(s.snoopyImages)) s.snoopyImages = []
+    if (!Array.isArray(s.categories)) s.categories = []
+
+    return s
+}
+
+function safeTimestampForFilename() {
+    return new Date().toISOString().replace(/[:.]/g, '-')
+}
+
+function loadSettingsFromDisk() {
+    try {
+        const raw = String(fs.readFileSync(settingsPath, 'utf8') || '')
+        const json = JSON.parse(raw)
+        return normalizeSettings(json)
+    } catch (e) {
+        console.error('[settings] load failed:', e && e.message ? e.message : e)
+        return normalizeSettings({})
+    }
+}
+
+function publicSettings(full) {
+    try {
+        const clone = JSON.parse(JSON.stringify(full || {}))
+        if (clone && clone.apiSettings && typeof clone.apiSettings === 'object') {
+            delete clone.apiSettings.apikey
+            delete clone.apiSettings.apiKey
+        }
+        return clone
+    } catch {
+        return {}
+    }
+}
+
+function writeSettingsToDisk(nextSettings) {
+    const json = JSON.stringify(nextSettings, null, 2) + '\n'
+    const tmp = settingsPath + '.tmp'
+
+    try {
+        if (fs.existsSync(settingsPath)) {
+            fs.mkdirSync(settingsBackupDir, { recursive: true })
+            const backupPath = path.join(settingsBackupDir, `settings-${safeTimestampForFilename()}.json`)
+            const current = String(fs.readFileSync(settingsPath, 'utf8') || '')
+            fs.writeFileSync(backupPath, current, 'utf8')
+        }
+    } catch (e) {
+        console.error('[settings] backup failed:', e && e.message ? e.message : e)
+    }
+
+    try {
+        fs.writeFileSync(tmp, json, 'utf8')
+        fs.renameSync(tmp, settingsPath)
+    } finally {
+        try {
+            if (fs.existsSync(tmp)) fs.unlinkSync(tmp)
+        } catch {
+            // ignore
+        }
+    }
+}
+
+let settings = loadSettingsFromDisk()
+global.apikey = settings && settings.apiSettings ? settings.apiSettings.apikey : []
+
+// UI settings (safe; hides api keys). Requires web auth.
+app.get('/settings.json', (req, res) => {
+    const safe = publicSettings(settings)
+    res.setHeader('Cache-Control', 'no-store')
+    res.setHeader('Content-Type', 'application/json; charset=utf-8')
+    return res.send(JSON.stringify(safe, null, 2))
+})
+
+// Owner settings editor
+const settingsSchema = z
+    .object({
+        name: z.string().min(1).max(120).optional(),
+        version: z.string().min(1).max(40).optional(),
+        description: z.string().max(600).optional(),
+        bannerImage: z.string().max(1024).optional(),
+        header: z.object({ status: z.string().max(120).optional() }).passthrough().optional(),
+        apiSettings: z
+            .object({
+                creator: z.string().max(120).optional(),
+                apikey: z.array(z.string().min(1).max(256)).optional()
+            })
+            .passthrough()
+            .optional(),
+        links: z
+            .array(z.object({ name: z.string().min(1).max(64), url: z.string().min(1).max(1024) }).passthrough())
+            .optional(),
+        snoopyImages: z.array(z.string().min(1).max(1024)).optional(),
+        categories: z.array(z.any()).optional()
+    })
+    .passthrough()
+
+app.get('/owner/settings', requireRole('owner'), (req, res) => {
+    return res.json({ status: true, result: { settings } })
+})
+
+app.post('/owner/settings', requireRole('owner'), (req, res) => {
+    const body = req.body || {}
+
+    let candidate = null
+    if (body && typeof body.settings === 'object' && body.settings && !Array.isArray(body.settings)) {
+        candidate = body.settings
+    } else if (typeof body.settingsJson === 'string') {
+        const raw = String(body.settingsJson)
+        if (raw.length > 512_000) {
+            return res.status(413).json({ status: false, code: 413, error: 'Settings demasiado grandes' })
+        }
+        try {
+            candidate = JSON.parse(raw)
+        } catch (e) {
+            return res.status(400).json({
+                status: false,
+                code: 400,
+                error: e && e.message ? e.message : 'JSON invalido'
+            })
+        }
+    } else {
+        return res.status(400).json({ status: false, code: 400, error: 'Bad Request' })
+    }
+
+    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
+        return res.status(400).json({ status: false, code: 400, error: 'Settings deben ser un objeto JSON' })
+    }
+
+    const parsed = settingsSchema.safeParse(candidate)
+    if (!parsed.success) {
+        return res.status(400).json({
+            status: false,
+            code: 400,
+            error: 'Bad Request',
+            details: parsed.error.issues
+        })
+    }
+
+    const nextSettings = normalizeSettings(parsed.data)
+
+    try {
+        writeSettingsToDisk(nextSettings)
+    } catch (e) {
+        return res.status(500).json({
+            status: false,
+            code: 500,
+            error: e && e.message ? e.message : 'No se pudo guardar'
+        })
+    }
+
+    settings = nextSettings
+    global.apikey = settings && settings.apiSettings ? settings.apiSettings.apikey : []
+
+    return res.json({ status: true, result: { settings } })
+})
 
 const apiPrefixes = [
   '/api/',
@@ -55,6 +1228,24 @@ function isApiPath(reqPath) {
   return apiPrefixes.some((prefix) => reqPath.startsWith(prefix));
 }
 
+// Rate limit only API routes by default.
+const apiLimiter = rateLimit({
+  windowMs: Math.max(1000, Number(process.env.RATE_LIMIT_WINDOW_MS || 60_000)),
+  max: Math.max(1, Number(process.env.RATE_LIMIT_MAX || 600)),
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => !isApiPath(req.path),
+  handler: (req, res) => {
+    return res.status(429).json({
+      status: false,
+      code: 429,
+      error: 'Too Many Requests'
+    })
+  }
+})
+
+app.use(apiLimiter)
+
 function missingParam(res, name) {
     return res.status(400).json({
         status: false,
@@ -70,6 +1261,21 @@ console.log(chalk.bgHex('#FFFF99').hex('#333').bold(` Request Route: ${req.path}
 
     const originalJson = res.json;
     const originalSend = res.send;
+    const originalEnd = res.end;
+
+    function buildApiErrorPayload(body, fallbackMessage) {
+        const msg = Buffer.isBuffer(body)
+            ? body.toString('utf8')
+            : (typeof body === 'string' ? body : (body && body.message ? String(body.message) : String(fallbackMessage || 'Request failed')))
+        const clean = String(msg || '').replace(/^Error:\s*/i, '').trim();
+        return {
+            status: false,
+            code: typeof res.statusCode === 'number' ? res.statusCode : 500,
+            error: clean || String(fallbackMessage || 'Request failed'),
+            path: req.path,
+            creator: settings.apiSettings.creator || 'Melodia'
+        }
+    }
 
     res.json = function (data) {
         if (data && typeof data === 'object') {
@@ -102,18 +1308,7 @@ console.log(chalk.bgHex('#FFFF99').hex('#333').bold(` Request Route: ${req.path}
         if (isJson) return originalSend.call(this, body);
 
         if (isApiPath(req.path) && typeof res.statusCode === 'number' && res.statusCode >= 400) {
-            const msg = Buffer.isBuffer(body)
-                ? body.toString('utf8')
-                : (typeof body === 'string' ? body : (body && body.message ? String(body.message) : 'Request failed'));
-            const clean = String(msg || '').replace(/^Error:\s*/i, '').trim();
-
-            const payload = {
-                status: false,
-                code: res.statusCode,
-                error: clean || 'Request failed',
-                path: req.path,
-                creator: settings.apiSettings.creator || 'Melodia'
-            };
+            const payload = buildApiErrorPayload(body, 'Request failed')
 
             const json = JSON.stringify(payload, null, app.get('json spaces'));
             this.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -123,8 +1318,223 @@ console.log(chalk.bgHex('#FFFF99').hex('#333').bold(` Request Route: ${req.path}
         return originalSend.call(this, body);
     };
 
+    res.end = function (chunk, encoding, cb) {
+        const ct = this.getHeader('content-type') || this.getHeader('Content-Type') || '';
+        const isJson = String(ct).toLowerCase().includes('application/json');
+
+        let body = chunk
+        let enc = encoding
+        let done = cb
+        if (typeof encoding === 'function') {
+            done = encoding
+            enc = undefined
+        }
+
+        if (!isJson && isApiPath(req.path) && typeof res.statusCode === 'number' && res.statusCode >= 400) {
+            const payload = buildApiErrorPayload(body, 'Request failed')
+            const json = JSON.stringify(payload, null, app.get('json spaces'))
+            this.setHeader('Content-Type', 'application/json; charset=utf-8')
+            return originalEnd.call(this, json, 'utf8', done)
+        }
+
+        return originalEnd.call(this, body, enc, done)
+    }
+
     next();
 });
+
+const publicApiPaths = new Set(['/api/status'])
+
+// Throttle real-time usage updates (Socket.IO)
+const usageEmitState = new Map()
+const USAGE_EMIT_WINDOW_MS = Math.min(5000, Math.max(200, Number(process.env.BILLING_USAGE_PUSH_MS || 800)))
+
+function emitBillingUsage(io, userId, payload) {
+    if (!io || !userId) return
+    const uid = String(userId)
+    const now = Date.now()
+    const prev = usageEmitState.get(uid) || { last: 0, timer: null, pending: null }
+
+    prev.pending = payload
+
+    const since = now - Number(prev.last || 0)
+    if (since >= USAGE_EMIT_WINDOW_MS) {
+        prev.last = now
+        prev.pending = null
+        usageEmitState.set(uid, prev)
+        io.to(`user:${uid}`).emit('billing:usage', payload)
+        return
+    }
+
+    if (!prev.timer) {
+        const wait = Math.max(20, USAGE_EMIT_WINDOW_MS - since)
+        prev.timer = setTimeout(() => {
+            try {
+                const cur = usageEmitState.get(uid)
+                if (!cur) return
+                cur.timer = null
+                const p = cur.pending
+                cur.pending = null
+                cur.last = Date.now()
+                usageEmitState.set(uid, cur)
+                if (p) io.to(`user:${uid}`).emit('billing:usage', p)
+            } catch {
+                // ignore
+            }
+        }, wait)
+    }
+
+    usageEmitState.set(uid, prev)
+}
+
+function extractApiKey(req) {
+    // Prefer header-based keys.
+    const x = req.headers['x-api-key'] || req.headers['x-apikey']
+    if (typeof x === 'string' && x.trim()) return x.trim()
+
+    const auth = req.headers['authorization']
+    if (typeof auth === 'string' && auth.trim()) {
+        const m = auth.trim().match(/^(Bearer|ApiKey)\s+(.+)$/i)
+        if (m && m[2]) return String(m[2]).trim()
+    }
+
+    // Back-compat: allow query key.
+    const q = req.query && (req.query.apikey || req.query.apiKey)
+    if (typeof q === 'string' && q.trim()) return q.trim()
+    return ''
+}
+
+function isSpecialUserId(uid) {
+    return uid === 'admin' || uid === 'owner' || uid === 'developer'
+}
+
+// API auth + billing/quota enforcement
+app.use(async (req, res, next) => {
+    if (!isApiPath(req.path)) return next()
+    if (req.method === 'OPTIONS') return next()
+    if (publicApiPaths.has(req.path)) return next()
+
+    const mode = String(process.env.API_AUTH_MODE || 'required').toLowerCase().trim()
+    const authDisabled = (mode === 'off' || mode === 'disabled' || mode === '0' || mode === 'false')
+
+    // Attach web session if present (API paths are not protected by webAuth).
+    const session = req.webSession || getSessionFromCookieHeader(req.headers.cookie)
+    if (session && !req.webSession) req.webSession = session
+
+    const rawKey = extractApiKey(req)
+    let apiKey = null
+    if (rawKey) {
+        apiKey = await apiKeys.findActiveKey(rawKey).catch(() => null)
+        if (!apiKey) {
+            // If auth is disabled, ignore invalid keys instead of failing requests.
+            if (!authDisabled) {
+                return res.status(401).json({
+                    status: false,
+                    code: 401,
+                    error: 'API key invalida'
+                })
+            }
+            apiKey = null
+        }
+    }
+
+    const actorUid = apiKey ? apiKey.userId : (session && session.uid ? String(session.uid) : '')
+    if (!authDisabled) {
+        if (mode === 'required_key') {
+            if (!apiKey) {
+                return res.status(401).json({ status: false, code: 401, error: 'API key requerida' })
+            }
+        } else if (mode === 'required') {
+            if (!actorUid) {
+                return res.status(401).json({ status: false, code: 401, error: 'API key requerida' })
+            }
+        }
+    }
+
+    // No actor (optional mode) => allow without billing.
+    if (!actorUid) return next()
+
+    // Resolve role for staff/unlimited detection.
+    let actorRole = ''
+    try {
+        if (session && session.uid && String(session.uid) === actorUid && session.role) {
+            actorRole = String(session.role).toLowerCase()
+        } else {
+            const rr = await query('SELECT role FROM users WHERE id = $1 LIMIT 1', [actorUid]).catch(() => null)
+            actorRole = rr && rr.rowCount ? String(rr.rows[0].role || '').toLowerCase() : ''
+        }
+    } catch {
+        actorRole = ''
+    }
+
+    const isStaff = isSpecialUserId(actorUid) || actorRole === 'owner' || actorRole === 'developer'
+
+    // Billing/quota (+ live usage push)
+    try {
+        let plan = null
+        let limit = null
+
+        if (isStaff) {
+            const inferredRole = actorRole || (actorUid === 'developer' ? 'developer' : 'owner')
+            await ensureInternalUserRow(actorUid, inferredRole).catch(() => {})
+            plan = { id: 'internal', name: 'Internal', monthlyRequestLimit: null }
+            limit = null
+        } else {
+            plan = await billing.getEffectivePlan(actorUid)
+            limit = plan && typeof plan.monthlyRequestLimit === 'number' ? plan.monthlyRequestLimit : null
+        }
+
+        const usage = await billing.bumpMonthlyUsage({ userId: actorUid, apiKeyId: apiKey ? apiKey.id : null })
+        const used = usage ? Number(usage.count || 0) : 0
+
+        if (apiKey) apiKeys.touchKey(apiKey.id)
+
+        if (!authDisabled && !isStaff && typeof limit === 'number' && limit >= 0 && used > limit) {
+            return res.status(429).json({
+                status: false,
+                code: 429,
+                error: 'Quota mensual excedida',
+                details: {
+                    planId: plan ? plan.id : null,
+                    limit,
+                    used,
+                    monthStart: usage ? usage.monthStart : null
+                }
+            })
+        }
+
+        req.apiAuth = {
+            userId: actorUid,
+            apiKeyId: apiKey ? apiKey.id : null,
+            via: apiKey ? 'api_key' : 'session',
+            plan: plan || null,
+            used: used
+        }
+
+        try {
+            const io = req.app && req.app.locals ? req.app.locals.io : null
+            if (io) {
+                emitBillingUsage(io, actorUid, {
+                    userId: actorUid,
+                    apiKeyId: apiKey ? apiKey.id : null,
+                    monthStart: usage ? usage.monthStart : null,
+                    count: used,
+                    keyCount: usage && typeof usage.keyCount === 'number' ? usage.keyCount : null,
+                    limit: (typeof limit === 'number' ? limit : null),
+                    planId: plan ? plan.id : null,
+                    via: apiKey ? 'api_key' : 'session'
+                })
+            }
+        } catch {
+            // ignore
+        }
+
+        return next()
+    } catch (e) {
+        const msg = e && e.message ? e.message : 'Internal Error'
+        return res.status(500).json({ status: false, code: 500, error: msg })
+    }
+})
 
 // Basic request validation for query-based endpoints.
 // Goal: make endpoints fail fast with 400 instead of crashing/returning null.
@@ -180,8 +1590,14 @@ app.use((req, res, next) => {
 
     // Stalk
     if (p.startsWith('/stalk/')) {
-        if (p === '/stalk/ffstalk' && !req.query.playerId) return missingParam(res, 'playerId')
-        if (p === '/stalk/npm' && !req.query.q) return missingParam(res, 'q')
+        if (p === '/stalk/ffstalk') {
+            if (!req.query.playerId) return missingParam(res, 'playerId')
+            return next()
+        }
+        if (p === '/stalk/npm') {
+            if (!req.query.q) return missingParam(res, 'q')
+            return next()
+        }
         if (!req.query.user) return missingParam(res, 'user')
         return next()
     }
@@ -217,7 +1633,48 @@ console.log(chalk.bgHex('#90EE90').hex('#333').bold(' Load Complete! ✓ '));
 console.log(chalk.bgHex('#90EE90').hex('#333').bold(` Total Routes Loaded: ${totalRoutes} `));
 
 app.get('/', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
     res.sendFile(path.join(__dirname, 'api-page', 'index.html'));
+});
+
+app.get('/apis', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    res.sendFile(path.join(__dirname, 'api-page', 'apis.html'));
+});
+
+app.get('/status', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    res.sendFile(path.join(__dirname, 'api-page', 'status.html'));
+});
+
+app.get('/docs', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    res.sendFile(path.join(__dirname, 'api-page', 'docs.html'));
+});
+
+app.get('/snoopy', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    res.sendFile(path.join(__dirname, 'api-page', 'snoopy.html'));
+});
+
+app.get('/owner', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    res.sendFile(path.join(__dirname, 'api-page', 'owner.html'));
+});
+
+app.get('/settings', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    res.sendFile(path.join(__dirname, 'api-page', 'settings.html'));
+});
+
+app.get('/account', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    res.sendFile(path.join(__dirname, 'api-page', 'account.html'));
+});
+
+app.get('/users', requireRole(['owner', 'developer']), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    res.sendFile(path.join(__dirname, 'api-page', 'users.html'));
 });
 
 app.use((req, res, next) => {
@@ -254,8 +1711,78 @@ process.on('unhandledRejection', (reason) => {
 });
 
 if (require.main === module) {
-    app.listen(PORT, () => {
+    const server = http.createServer(app)
+    const io = new SocketIOServer(server, {
+        cors: {
+            origin: true,
+            credentials: true
+        }
+    })
+
+    app.locals.io = io
+
+    io.use((socket, next) => {
+        try {
+            const s = getSessionFromCookieHeader(socket.request.headers.cookie || '')
+            if (!s || !s.uid) return next(new Error('Unauthorized'))
+            socket.data.session = s
+            return next()
+        } catch {
+            return next(new Error('Unauthorized'))
+        }
+    })
+
+    io.on('connection', (socket) => {
+        const s = socket.data && socket.data.session ? socket.data.session : null
+        if (!s || !s.uid) return socket.disconnect(true)
+
+        const role = String(s.role || 'user').toLowerCase()
+        socket.join('global')
+        socket.join(`user:${s.uid}`)
+        socket.join(`role:${role}`)
+    })
+
+    server.listen(PORT, async () => {
         console.log(chalk.bgHex('#90EE90').hex('#333').bold(` Server is running on port ${PORT} `));
+
+        const baseUrl = process.env.MONITOR_BASE_URL || `http://127.0.0.1:${PORT}`
+        await monitor
+            .startMonitor({
+                baseUrl,
+                emitUpdate: (payload) => {
+                    io.to('global').emit('monitor:update', payload)
+                },
+                notifyDown: async ({ url, status, err, latencyMs }) => {
+                    const msg = status ? `HTTP ${status}` : (err || 'down')
+                    const baseRecipients = ['owner', 'developer']
+                    const extra = String(process.env.MONITOR_NOTIFY_USERS || '0') === '1' ? await userStore.listAllUserIds() : []
+                    const created = await notifications.createMany([...baseRecipients, ...extra], {
+                        type: 'error',
+                        title: 'API caida',
+                        body: `${url} (${msg})`,
+                        href: null,
+                        kind: 'monitor'
+                    })
+                    for (const n of created) io.to(`user:${n.userId}`).emit('notification:new', n)
+                    io.to('global').emit('monitor:alert', { up: false, url, status, err, latencyMs })
+                },
+                notifyUp: async ({ url, status, latencyMs }) => {
+                    const baseRecipients = ['owner', 'developer']
+                    const extra = String(process.env.MONITOR_NOTIFY_USERS || '0') === '1' ? await userStore.listAllUserIds() : []
+                    const created = await notifications.createMany([...baseRecipients, ...extra], {
+                        type: 'success',
+                        title: 'API recuperada',
+                        body: `${url} (HTTP ${status})`,
+                        href: null,
+                        kind: 'monitor'
+                    })
+                    for (const n of created) io.to(`user:${n.userId}`).emit('notification:new', n)
+                    io.to('global').emit('monitor:alert', { up: true, url, status, latencyMs })
+                }
+            })
+            .catch((e) => {
+                console.error('[monitor] start failed:', e && e.message ? e.message : e)
+            })
     });
 }
 

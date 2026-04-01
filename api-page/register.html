@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Registro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <link rel="stylesheet" href="/styles.css?v=20260401-1" />
+  </head>
+  <body class="auth-page">
+    <main class="auth-shell" role="main">
+      <section class="auth-side">
+        <p class="auth-side-kicker">New Account</p>
+        <h1 class="auth-side-title">Crea tu acceso a MelodiaAPI</h1>
+        <p class="auth-side-sub">Registra tu cuenta para generar API keys, ver uso mensual y probar endpoints desde la web.</p>
+
+        <div class="auth-side-points">
+          <div class="auth-side-point"><i class="fas fa-user-plus"></i><span>Registro en 1 minuto</span></div>
+          <div class="auth-side-point"><i class="fas fa-chart-line"></i><span>Uso en tiempo real</span></div>
+          <div class="auth-side-point"><i class="fas fa-key"></i><span>Llaves privadas por usuario</span></div>
+        </div>
+      </section>
+
+      <section class="auth-panel auth-card">
+        <header class="auth-panel-head">
+          <h1 class="auth-panel-title gradient-text">Crear cuenta</h1>
+          <p class="auth-panel-sub">Registro para acceder a la API y la documentacion.</p>
+        </header>
+
+        <div class="auth-panel-body">
+          <div id="err" class="auth-alert" role="alert">No se pudo registrar.</div>
+
+          <form method="POST" action="/register" autocomplete="on">
+            <input type="hidden" id="next" name="next" value="/" />
+
+            <div class="auth-field">
+              <label class="auth-label" for="name">Nombre (opcional)</label>
+              <input class="auth-input" id="name" name="name" type="text" placeholder="Tu nombre" />
+            </div>
+
+            <div class="auth-field">
+              <label class="auth-label" for="email">Email</label>
+              <input class="auth-input" id="email" name="email" type="email" placeholder="tu@email.com" required />
+            </div>
+
+            <div class="auth-field">
+              <label class="auth-label" for="pass">Contrasena</label>
+              <input class="auth-input" id="pass" name="pass" type="password" placeholder="Minimo 8 caracteres" required />
+            </div>
+
+            <button class="btn btn-primary auth-submit" type="submit">Registrarme</button>
+          </form>
+
+          <div class="auth-links">
+            <span class="auth-small">Ya tenes cuenta?</span>
+            <a class="auth-muted-link" href="/login">Entrar</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      (function () {
+        const sp = new URLSearchParams(location.search);
+        const next = sp.get('next') || '/';
+        const err = sp.get('err');
+        const msg = sp.get('msg');
+        const nextInput = document.getElementById('next');
+        if (nextInput) nextInput.value = next;
+        const errBox = document.getElementById('err');
+        if (errBox && err === '1') {
+          errBox.style.display = 'block';
+          errBox.textContent = msg ? decodeURIComponent(msg) : 'No se pudo registrar.';
+        }
+      })();
+    </script>
+  </body>
+</html>

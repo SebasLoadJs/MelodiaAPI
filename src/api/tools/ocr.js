@@ -9,7 +9,7 @@ app.get('/tools/ocr', async (req, res) => {
                 })
             }
             const { createWorker } = require('tesseract.js')
-            const { fileTypeFromBuffer } = require('file-type')
+            const { fromBuffer } = require('file-type')
 
             global.__tesseractWorker = global.__tesseractWorker || null
             global.__tesseractWorkerInit = global.__tesseractWorkerInit || null
@@ -28,7 +28,7 @@ app.get('/tools/ocr', async (req, res) => {
             const data = await getBuffer(url, { timeout: 20000 })
             const buffer = Buffer.isBuffer(data) ? data : Buffer.from(data)
 
-            const ft = await fileTypeFromBuffer(buffer).catch(() => null)
+            const ft = await fromBuffer(buffer).catch(() => null)
             const ok = ft && ['image/png', 'image/jpeg', 'image/webp', 'image/bmp', 'image/gif'].includes(ft.mime)
             if (!ok) {
                 return res.status(415).json({

@@ -4,7 +4,7 @@ const cheerio = require('cheerio');
 const fdroid = {
   search: async (query) => {
     try {
-        const response = await axios.get('https://search.f-droid.org/?q=' + query + '&lang=id');
+        const response = await axios.get('https://search.f-droid.org/?q=' + encodeURIComponent(String(query || '')) + '&lang=id');
         const html = response.data;
         const $ = cheerio.load(html);
         const apps = [];
@@ -27,7 +27,7 @@ const fdroid = {
  
         return apps;
     } catch (error) {
-        console.error('Error fetching apps:', error);
+        throw error
     }
   },
   detail: async (url) => {
@@ -53,7 +53,7 @@ const fdroid = {
  
         return appDetails;
     } catch (error) {
-        console.error('Error fetching app details:', error);
+        throw error
     }
   }
 };
@@ -69,7 +69,8 @@ app.get('/search/fdroid', async (req, res) => {
                 result: results
             });
         } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
+            const msg = error && error.message ? error.message : 'Upstream error'
+            return res.status(502).json({ status: false, code: 502, error: msg })
         }
 });
 }

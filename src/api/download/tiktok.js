@@ -1,5 +1,6 @@
 const cheerio = require("cheerio")
 const axios = require("axios")
+const { getDirectUrl, getInfo } = require('../../lib/ytdlp');
 
 async function tiktok(query) {
   return new Promise(async (resolve, reject) => {
@@ -18,6 +19,9 @@ async function tiktok(query) {
           "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Mobile Safari/537.36",
         },
         data: encodedParams,
+        timeout: 20000,
+        maxContentLength: 1024 * 1024 * 8,
+        validateStatus: (s) => s >= 200 && s < 400
       });
       const videos = response.data;
       resolve(videos);
@@ -39,7 +43,12 @@ const tiktokdl = {
     submit: async function(url, referer) {
         const headerx = { ...headers, referer };
         const data = { "query": url, "language_id": "1" };
-        return axios.post('https://ttsave.app/download', data, { headers: headerx });
+        return axios.post('https://ttsave.app/download', data, {
+          headers: headerx,
+          timeout: 20000,
+          maxContentLength: 1024 * 1024 * 8,
+          validateStatus: (s) => s >= 200 && s < 400
+        });
     },
 
     parse: function($) {
@@ -78,27 +87,79 @@ const tiktokdl = {
 module.exports = function (app) {
 app.get('/download/tiktok', async (req, res) => {
        const { url } = req.query
-        try {
-            const results = await tiktokdl.fetchData(url);
-            res.status(200).json({
-                status: true,
-                result: results
-            });
-        } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
-        }
-});
+          try {
+             if (!url) {
+               return res.status(400).json({ status: false, code: 400, error: 'Parametro "url" es requerido.' })
+             }
 
-app.get('/download/tiktok-v2', async (req, res) => {
+             // Prefer yt-dlp (more stable), fallback to ttsave.app scraping.
+             try {
+               const info = await getInfo(url);
+               const directVideo = await getDirectUrl(url, 'best[acodec!=none][vcodec!=none]/best');
+               let directAudio = null
+               try { directAudio = await getDirectUrl(url, 'bestaudio/best') } catch { directAudio = null }
+               return res.status(200).json({
+                 status: true,
+                 result: {
+                   title: info.title || null,
+                   thumbnail: info.thumbnail || null,
+                   video: directVideo,
+                   audio: directAudio,
+                   extractor: info.extractor || info.ie_key || 'yt-dlp'
+                 }
+               })
+             } catch {
+               const results = await tiktokdl.fetchData(url);
+               return res.status(200).json({
+                   status: true,
+                   result: results
+               });
+             }
+          } catch (error) {
+            return res.status(502).json({
+              status: false,
+              code: 502,
+              error: error && error.message ? error.message : 'Downloader fallo'
+            })
+         }
+ });
+
+ app.get('/download/tiktok-v2', async (req, res) => {
        const { url } = req.query
-        try {
-            const results = await tiktok(url);
-            res.status(200).json({
-                status: true,
-                result: results
-            });
-        } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
-        }
+          try {
+             if (!url) {
+               return res.status(400).json({ status: false, code: 400, error: 'Parametro "url" es requerido.' })
+             }
+
+             // Prefer yt-dlp, fallback to tikwm API.
+             try {
+               const info = await getInfo(url);
+               const directVideo = await getDirectUrl(url, 'best[acodec!=none][vcodec!=none]/best');
+               let directAudio = null
+               try { directAudio = await getDirectUrl(url, 'bestaudio/best') } catch { directAudio = null }
+               return res.status(200).json({
+                 status: true,
+                 result: {
+                   title: info.title || null,
+                   thumbnail: info.thumbnail || null,
+                   video: directVideo,
+                   audio: directAudio,
+                   extractor: info.extractor || info.ie_key || 'yt-dlp'
+                 }
+               })
+             } catch {
+               const results = await tiktok(url);
+               return res.status(200).json({
+                   status: true,
+                   result: results
+               });
+             }
+          } catch (error) {
+            return res.status(502).json({
+              status: false,
+              code: 502,
+              error: error && error.message ? error.message : 'Downloader fallo'
+            })
+         }
 });
 }

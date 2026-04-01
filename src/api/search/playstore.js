@@ -4,7 +4,7 @@ const cheerio = require("cheerio")
 async function PlayStore(search) {
     return new Promise(async (resolve, reject) => {
         try {
-            const { data } = await axios.get(`https://play.google.com/store/search?q=${search}&c=apps`)
+            const { data } = await axios.get(`https://play.google.com/store/search?q=${encodeURIComponent(String(search || ''))}&c=apps`)
             const hasil = []
             const $ = cheerio.load(data)
             
@@ -47,7 +47,8 @@ app.get('/search/playstore', async (req, res) => {
                 result: results
             });
         } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
+            const msg = error && error.message ? error.message : 'Upstream error'
+            return res.status(502).json({ status: false, code: 502, error: msg })
         }
 });
 }

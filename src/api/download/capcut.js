@@ -40,15 +40,27 @@ async function capcutdl(url) {
 module.exports = function (app) {
 app.get('/download/capcut', async (req, res) => {
        const { url } = req.query
-        try {
-            if (!url) {
-              return res.status(400).json({ status: false, error: 'Parametro "url" es requerido.' });
-            }
+         try {
+             if (!url) {
+               return res.status(400).json({ status: false, error: 'Parametro "url" es requerido.' });
+             }
 
-            // Prefer yt-dlp (generic), fallback to page scraping.
-            try {
-              const info = await getInfo(url);
-              const direct = await getDirectUrl(url, 'best[acodec!=none][vcodec!=none]/best');
+             // Basic URL validation
+             let parsed
+             try {
+               parsed = new URL(String(url))
+             } catch {
+               return res.status(400).json({ status: false, code: 400, error: 'URL invalida.' })
+             }
+             const host = String(parsed.hostname || '').toLowerCase()
+             if (!host.endsWith('capcut.com')) {
+               return res.status(400).json({ status: false, code: 400, error: 'Solo se permiten URLs de CapCut.' })
+             }
+
+             // Prefer yt-dlp (generic), fallback to page scraping.
+             try {
+               const info = await getInfo(url);
+               const direct = await getDirectUrl(url, 'best[acodec!=none][vcodec!=none]/best');
               return res.status(200).json({
                 status: true,
                 result: {
@@ -66,8 +78,8 @@ app.get('/download/capcut', async (req, res) => {
                 result: results
               });
             }
-        } catch (error) {
-            res.status(500).json({ status: false, error: error.message });
-        }
+         } catch (error) {
+            res.status(502).json({ status: false, code: 502, error: error.message });
+         }
 });
 }

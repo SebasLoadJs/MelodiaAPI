@@ -23,7 +23,8 @@ app.get('/api/status', async (req, res) => {
                 }
             });
         } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
+            const msg = error && error.message ? error.message : 'Internal Error'
+            return res.status(500).json({ status: false, code: 500, error: msg })
         }
 });
 }

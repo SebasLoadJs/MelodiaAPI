@@ -2,6 +2,13 @@ const axios = require('axios')
 const fetch = require('node-fetch')
 const { getDirectAudioUrl, getDirectVideoUrl, getInfo } = require('../../lib/ytdlp')
 
+function apiError(res, err, opts = {}) {
+	if (typeof sendApiError === 'function') return sendApiError(res, err, opts)
+	const status = Number(opts && opts.status) || 500
+	const msg = err && err.message ? String(err.message) : 'Internal Error'
+	return res.status(status).json({ status: false, code: status, error: msg })
+}
+
 function isAllowedMediaHost(hostname) {
 	const h = String(hostname || '').toLowerCase()
 	return (
@@ -17,12 +24,10 @@ async function streamUpstream(req, res, directUrl) {
 	try {
 		u = new URL(String(directUrl))
 	} catch {
-		res.status(502)
-		return res.end('Bad upstream URL')
+		return apiError(res, new Error('Bad upstream URL'), { status: 502, upstream: true })
 	}
 	if (!isAllowedMediaHost(u.hostname)) {
-		res.status(502)
-		return res.end('Upstream host not allowed')
+		return apiError(res, new Error('Upstream host not allowed'), { status: 502, upstream: true })
 	}
 	const range = req.headers.range
 	let upstream
@@ -43,8 +48,8 @@ async function streamUpstream(req, res, directUrl) {
 		})
 	} catch (e) {
 		const status = e && e.response ? e.response.status : 502
-		res.status(status)
-		return res.end('Upstream error')
+		const code = status === 404 ? 404 : 502
+		return apiError(res, e, { status: code, upstream: true, fallback: 'Upstream error' })
 	}
 
 	const h = upstream.headers || {}
@@ -157,7 +162,7 @@ app.get('/download/ytdl-v2', async (req, res) => {
 
 			if (raw) {
 				const direct = type === 'mp4' ? mp4Url : mp3Url
-				if (!direct) return res.status(502).end('No direct url')
+				if (!direct) return apiError(res, new Error('No direct url'), { status: 502, upstream: true })
 				return streamUpstream(req, res, direct)
 			}
 
@@ -175,9 +180,9 @@ app.get('/download/ytdl-v2', async (req, res) => {
 					mp4: `${base}/download/ytdl-v2?url=${encodeURIComponent(String(url || ''))}&type=mp4&raw=1`
                   }
                 }
-            });
+			});
         } catch (error) {
-            res.status(500).json({ status: false, error: error.message });
+			return apiError(res, error, { upstream: true, fallback: 'Upstream error' })
         }
 });
 }

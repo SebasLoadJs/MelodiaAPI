@@ -1,0 +1,638 @@
+{
+  "baseUrl": "http://127.0.0.1:4000",
+  "at": "2026-03-18T00:02:36.487Z",
+  "total": 63,
+  "skipped": 5,
+  "results": [
+    {
+      "category": "AI (Inteligencia artificial)",
+      "name": "VeniceAi",
+      "path": "/ai/venicechat?text=",
+      "url": "http://127.0.0.1:4000/ai/venicechat?text=",
+      "skipped": false,
+      "status": 400,
+      "ms": 14,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Anime",
+      "name": "Hot anime",
+      "path": "/anime/animedao/hot",
+      "url": "http://127.0.0.1:4000/anime/animedao/hot",
+      "skipped": false,
+      "status": 200,
+      "ms": 530,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Anime",
+      "name": "Latest anime",
+      "path": "/anime/animedao/latest",
+      "url": "http://127.0.0.1:4000/anime/animedao/latest",
+      "skipped": false,
+      "status": 200,
+      "ms": 181,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Anime",
+      "name": "Search anime",
+      "path": "/anime/animedao/search?query=",
+      "url": "http://127.0.0.1:4000/anime/animedao/search?query=",
+      "skipped": false,
+      "status": 400,
+      "ms": 3,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Downloader",
+      "name": "Aio",
+      "path": "/download/aio?url=",
+      "url": "http://127.0.0.1:4000/download/aio?url=",
+      "skipped": false,
+      "status": 400,
+      "ms": 2,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Downloader",
+      "name": "Tiktok",
+      "path": "/download/tiktok?url=",
+      "url": "http://127.0.0.1:4000/download/tiktok?url=",
+      "skipped": false,
+      "status": 400,
+      "ms": 4,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Downloader",
+      "name": "Tiktok V2",
+      "path": "/download/tiktok-v2?url=",
+      "url": "http://127.0.0.1:4000/download/tiktok-v2?url=",
+      "skipped": false,
+      "status": 400,
+      "ms": 2,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Downloader",
+      "name": "Twitter",
+      "path": "/download/twitter?url=",
+      "url": "http://127.0.0.1:4000/download/twitter?url=",
+      "skipped": false,
+      "status": 400,
+      "ms": 2,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Downloader",
+      "name": "Facebook",
+      "path": "/download/facebook?url=",
+      "url": "http://127.0.0.1:4000/download/facebook?url=",
+      "skipped": false,
+      "status": 400,
+      "ms": 3,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Downloader",
+      "name": "Ytdl",
+      "path": "/download/ytdl?url=",
+      "url": "http://127.0.0.1:4000/download/ytdl?url=",
+      "skipped": false,
+      "status": 400,
+      "ms": 2,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Downloader",
+      "name": "Ytmp3",
+      "path": "/download/ytmp3?url=",
+      "url": "http://127.0.0.1:4000/download/ytmp3?url=",
+      "skipped": false,
+      "status": 400,
+      "ms": 2,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Downloader",
+      "name": "Ytmp4",
+      "path": "/download/ytmp4?url=",
+      "url": "http://127.0.0.1:4000/download/ytmp4?url=",
+      "skipped": false,
+      "status": 400,
+      "ms": 3,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Downloader",
+      "name": "Ytdl V2",
+      "path": "/download/ytdl-v2?url=",
+      "url": "http://127.0.0.1:4000/download/ytdl-v2?url=",
+      "skipped": false,
+      "status": 400,
+      "ms": 2,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Downloader",
+      "name": "Pinterest",
+      "path": "/download/pinterest?url=",
+      "url": "http://127.0.0.1:4000/download/pinterest?url=",
+      "skipped": false,
+      "status": 400,
+      "ms": 4,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Downloader",
+      "name": "Snackvideo",
+      "path": "/download/snackvideo?url=",
+      "url": "http://127.0.0.1:4000/download/snackvideo?url=",
+      "skipped": false,
+      "status": 400,
+      "ms": 2,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Downloader",
+      "name": "Soundcloud",
+      "path": "/download/soundcloud?url=",
+      "url": "http://127.0.0.1:4000/download/soundcloud?url=",
+      "skipped": false,
+      "status": 400,
+      "ms": 2,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Downloader",
+      "name": "Terabox",
+      "path": "/download/terabox?url=",
+      "url": "http://127.0.0.1:4000/download/terabox?url=",
+      "skipped": false,
+      "status": 400,
+      "ms": 3,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Downloader",
+      "name": "XNXX",
+      "path": "/download/xnxx?url=",
+      "url": "http://127.0.0.1:4000/download/xnxx?url=",
+      "skipped": false,
+      "status": 400,
+      "ms": 3,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Downloader",
+      "name": "9xbuddy",
+      "path": "/download/9xbuddy?url=",
+      "url": "http://127.0.0.1:4000/download/9xbuddy?url=",
+      "skipped": false,
+      "status": 400,
+      "ms": 2,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Downloader",
+      "name": "Spotify",
+      "path": "/download/spotify?url=",
+      "url": "http://127.0.0.1:4000/download/spotify?url=",
+      "skipped": false,
+      "status": 400,
+      "ms": 3,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Downloader",
+      "name": "Capcut",
+      "path": "/download/capcut?url=",
+      "url": "http://127.0.0.1:4000/download/capcut?url=",
+      "skipped": false,
+      "status": 400,
+      "ms": 4,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Downloader",
+      "name": "Play Spotify",
+      "path": "/download/playspotify?q=",
+      "url": "http://127.0.0.1:4000/download/playspotify?q=",
+      "skipped": false,
+      "status": 400,
+      "ms": 2,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Downloader",
+      "name": "Gdrive",
+      "path": "/download/gdrive?url=",
+      "url": "http://127.0.0.1:4000/download/gdrive?url=",
+      "skipped": false,
+      "status": 400,
+      "ms": 3,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Downloader",
+      "name": "Videy",
+      "path": "/download/videy?url=",
+      "url": "http://127.0.0.1:4000/download/videy?url=",
+      "skipped": false,
+      "status": 400,
+      "ms": 3,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Downloader",
+      "name": "Doodstream",
+      "path": "/download/doodstream?url=",
+      "url": "http://127.0.0.1:4000/download/doodstream?url=",
+      "skipped": false,
+      "status": 400,
+      "ms": 4,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Image Creator",
+      "name": "Sertifikat tolol",
+      "path": "/imagecreator/sertifkat-tolol?text=",
+      "url": "http://127.0.0.1:4000/imagecreator/sertifkat-tolol?text=",
+      "skipped": false,
+      "status": 400,
+      "ms": 3,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Image Creator",
+      "name": "Brat",
+      "path": "/imagecreator/brat?text=",
+      "url": "http://127.0.0.1:4000/imagecreator/brat?text=",
+      "skipped": false,
+      "status": 400,
+      "ms": 2,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Orderkuota Gateway",
+      "name": "Create Payment",
+      "path": "/orderkuota/createpayment?amount=&codeqr=",
+      "url": "http://127.0.0.1:4000/orderkuota/createpayment?amount=&codeqr=",
+      "skipped": false,
+      "status": 400,
+      "ms": 2,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Orderkuota Gateway",
+      "name": "Cek Status",
+      "path": "/orderkuota/cekstatus?merchant=&keyorkut=",
+      "url": "http://127.0.0.1:4000/orderkuota/cekstatus?merchant=&keyorkut=",
+      "skipped": false,
+      "status": 400,
+      "ms": 2,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Random",
+      "name": "Blue Archive",
+      "path": "/random/ba",
+      "url": "http://127.0.0.1:4000/random/ba",
+      "skipped": true,
+      "status": null,
+      "ms": 0,
+      "contentType": null
+    },
+    {
+      "category": "Random",
+      "name": "Random Elaina",
+      "path": "/random/elaina",
+      "url": "http://127.0.0.1:4000/random/elaina",
+      "skipped": true,
+      "status": null,
+      "ms": 0,
+      "contentType": null
+    },
+    {
+      "category": "Random",
+      "name": "Random Waifu",
+      "path": "/random/waifu",
+      "url": "http://127.0.0.1:4000/random/waifu",
+      "skipped": true,
+      "status": null,
+      "ms": 0,
+      "contentType": null
+    },
+    {
+      "category": "Random",
+      "name": "Random Nsfw",
+      "path": "/random/nsfw",
+      "url": "http://127.0.0.1:4000/random/nsfw",
+      "skipped": true,
+      "status": null,
+      "ms": 0,
+      "contentType": null
+    },
+    {
+      "category": "Random",
+      "name": "Pap Ayang",
+      "path": "/random/papayang",
+      "url": "http://127.0.0.1:4000/random/papayang",
+      "skipped": true,
+      "status": null,
+      "ms": 0,
+      "contentType": null
+    },
+    {
+      "category": "Random",
+      "name": "Snoopy",
+      "path": "/random/snoopy",
+      "url": "http://127.0.0.1:4000/random/snoopy",
+      "skipped": false,
+      "status": 200,
+      "ms": 2,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Random",
+      "name": "Random Fact",
+      "path": "/random/fact",
+      "url": "http://127.0.0.1:4000/random/fact",
+      "skipped": false,
+      "status": 200,
+      "ms": 2,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Search",
+      "name": "Youtube Search",
+      "path": "/search/youtube?q=",
+      "url": "http://127.0.0.1:4000/search/youtube?q=",
+      "skipped": false,
+      "status": 400,
+      "ms": 2,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Search",
+      "name": "Google Image",
+      "path": "/search/gimage?q=",
+      "url": "http://127.0.0.1:4000/search/gimage?q=",
+      "skipped": false,
+      "status": 400,
+      "ms": 2,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Search",
+      "name": "Playstore",
+      "path": "/search/playstore?q=",
+      "url": "http://127.0.0.1:4000/search/playstore?q=",
+      "skipped": false,
+      "status": 400,
+      "ms": 3,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Search",
+      "name": "Npm Search",
+      "path": "/search/npm?q=",
+      "url": "http://127.0.0.1:4000/search/npm?q=",
+      "skipped": false,
+      "status": 400,
+      "ms": 3,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Search",
+      "name": "Tiktok",
+      "path": "/search/tiktok?q=",
+      "url": "http://127.0.0.1:4000/search/tiktok?q=",
+      "skipped": false,
+      "status": 400,
+      "ms": 2,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Search",
+      "name": "XNXX Search",
+      "path": "/search/xnxx?q=",
+      "url": "http://127.0.0.1:4000/search/xnxx?q=",
+      "skipped": false,
+      "status": 400,
+      "ms": 2,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Search",
+      "name": "Lyrics Search",
+      "path": "/search/lyrics?q=",
+      "url": "http://127.0.0.1:4000/search/lyrics?q=",
+      "skipped": false,
+      "status": 400,
+      "ms": 3,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Search",
+      "name": "Sfile Search",
+      "path": "/search/sfile?q=",
+      "url": "http://127.0.0.1:4000/search/sfile?q=",
+      "skipped": false,
+      "status": 400,
+      "ms": 4,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Stalker",
+      "name": "Npm Stalk",
+      "path": "/stalk/npm?q=",
+      "url": "http://127.0.0.1:4000/stalk/npm?q=",
+      "skipped": false,
+      "status": 400,
+      "ms": 2,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Stalker",
+      "name": "Instagram Stalk",
+      "path": "/stalk/instagram?user=",
+      "url": "http://127.0.0.1:4000/stalk/instagram?user=",
+      "skipped": false,
+      "status": 400,
+      "ms": 2,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Stalker",
+      "name": "Github Stalk",
+      "path": "/stalk/github?user=",
+      "url": "http://127.0.0.1:4000/stalk/github?user=",
+      "skipped": false,
+      "status": 400,
+      "ms": 3,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Stalker",
+      "name": "Tiktok Stalk",
+      "path": "/stalk/tiktok?user=",
+      "url": "http://127.0.0.1:4000/stalk/tiktok?user=",
+      "skipped": false,
+      "status": 400,
+      "ms": 3,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Stalker",
+      "name": "Youtube Stalk",
+      "path": "/stalk/youtube?user=",
+      "url": "http://127.0.0.1:4000/stalk/youtube?user=",
+      "skipped": false,
+      "status": 400,
+      "ms": 4,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Tools",
+      "name": "Text-to-speech",
+      "path": "/tools/text-to-speech?text=",
+      "url": "http://127.0.0.1:4000/tools/text-to-speech?text=",
+      "skipped": false,
+      "status": 400,
+      "ms": 3,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Tools",
+      "name": "OCR",
+      "path": "/tools/ocr?url=",
+      "url": "http://127.0.0.1:4000/tools/ocr?url=",
+      "skipped": false,
+      "status": 400,
+      "ms": 3,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Tools",
+      "name": "Screenshot Web",
+      "path": "/tools/ssweb?url=",
+      "url": "http://127.0.0.1:4000/tools/ssweb?url=",
+      "skipped": false,
+      "status": 400,
+      "ms": 2,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Tools",
+      "name": "Text to qr",
+      "path": "/tools/txt2qr?text=",
+      "url": "http://127.0.0.1:4000/tools/txt2qr?text=",
+      "skipped": false,
+      "status": 400,
+      "ms": 3,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Tools",
+      "name": "Base64",
+      "path": "/tools/base64?text=&mode=encode",
+      "url": "http://127.0.0.1:4000/tools/base64?text=&mode=encode",
+      "skipped": false,
+      "status": 400,
+      "ms": 2,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Tools",
+      "name": "Hash",
+      "path": "/tools/hash?text=&algo=sha256",
+      "url": "http://127.0.0.1:4000/tools/hash?text=&algo=sha256",
+      "skipped": false,
+      "status": 400,
+      "ms": 3,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Tools",
+      "name": "URL Codec",
+      "path": "/tools/urlcodec?text=&mode=encode",
+      "url": "http://127.0.0.1:4000/tools/urlcodec?text=&mode=encode",
+      "skipped": false,
+      "status": 400,
+      "ms": 4,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Tools",
+      "name": "Slugify",
+      "path": "/tools/slugify?text=",
+      "url": "http://127.0.0.1:4000/tools/slugify?text=",
+      "skipped": false,
+      "status": 400,
+      "ms": 2,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Tools",
+      "name": "UUID",
+      "path": "/tools/uuid",
+      "url": "http://127.0.0.1:4000/tools/uuid",
+      "skipped": false,
+      "status": 200,
+      "ms": 2,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Tools",
+      "name": "Data BMKG",
+      "path": "/tools/bmkg/gempa",
+      "url": "http://127.0.0.1:4000/tools/bmkg/gempa",
+      "skipped": false,
+      "status": 200,
+      "ms": 291,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Tools",
+      "name": "Emoji To Gif",
+      "path": "/tools/emojitogif?emoji=",
+      "url": "http://127.0.0.1:4000/tools/emojitogif?emoji=",
+      "skipped": false,
+      "status": 400,
+      "ms": 3,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Tools",
+      "name": "Emoji Mix",
+      "path": "/tools/emojimix?emoji1=&emoji2=",
+      "url": "http://127.0.0.1:4000/tools/emojimix?emoji1=&emoji2=",
+      "skipped": false,
+      "status": 400,
+      "ms": 3,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "Tools",
+      "name": "Save website to ZIP",
+      "path": "/tools/saveweb2zip?url=",
+      "url": "http://127.0.0.1:4000/tools/saveweb2zip?url=",
+      "skipped": false,
+      "status": 400,
+      "ms": 3,
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "category": "API",
+      "name": "Status Api",
+      "path": "/api/status",
+      "url": "http://127.0.0.1:4000/api/status",
+      "skipped": false,
+      "status": 200,
+      "ms": 3,
+      "contentType": "application/json; charset=utf-8"
+    }
+  ]
+}

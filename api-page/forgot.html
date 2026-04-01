@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Recuperar contrasena</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <link rel="stylesheet" href="/styles.css?v=20260401-1" />
+  </head>
+  <body class="auth-page">
+    <main class="auth-shell" role="main">
+      <section class="auth-side">
+        <p class="auth-side-kicker">Recovery Flow</p>
+        <h1 class="auth-side-title">Recupera tu cuenta</h1>
+        <p class="auth-side-sub">Te enviamos un enlace temporal para establecer una nueva contrasena de forma segura.</p>
+
+        <div class="auth-side-points">
+          <div class="auth-side-point"><i class="fas fa-envelope-open-text"></i><span>Link por email</span></div>
+          <div class="auth-side-point"><i class="fas fa-clock"></i><span>Token temporal</span></div>
+          <div class="auth-side-point"><i class="fas fa-user-shield"></i><span>Mensaje neutro por seguridad</span></div>
+        </div>
+      </section>
+
+      <section class="auth-panel auth-card">
+        <header class="auth-panel-head">
+          <h1 class="auth-panel-title gradient-text">Olvidaste tu contrasena?</h1>
+          <p class="auth-panel-sub">Si el email existe, recibiras un link para resetearla.</p>
+        </header>
+
+        <div class="auth-panel-body">
+          <div id="ok" class="auth-alert auth-alert-ok" role="status">Si el email existe, te enviamos un link.</div>
+
+          <form method="POST" action="/forgot" autocomplete="on">
+            <div class="auth-field">
+              <label class="auth-label" for="email">Email</label>
+              <input class="auth-input" id="email" name="email" type="email" placeholder="tu@email.com" required />
+            </div>
+            <button class="btn btn-primary auth-submit" type="submit">Enviar link</button>
+            <p class="auth-note">Por seguridad, siempre mostramos el mismo mensaje.</p>
+          </form>
+
+          <div class="auth-links">
+            <a class="auth-muted-link" href="/login">Volver</a>
+            <a class="auth-muted-link" href="/register">Crear cuenta</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      (function () {
+        const sp = new URLSearchParams(location.search);
+        const ok = sp.get('ok');
+        const okBox = document.getElementById('ok');
+        if (okBox && ok === '1') okBox.style.display = 'block';
+      })();
+    </script>
+  </body>
+</html>

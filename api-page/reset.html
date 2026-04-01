@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Reset password</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <link rel="stylesheet" href="/styles.css?v=20260401-1" />
+  </head>
+  <body class="auth-page">
+    <main class="auth-shell" role="main">
+      <section class="auth-side">
+        <p class="auth-side-kicker">Password Reset</p>
+        <h1 class="auth-side-title">Define una nueva contrasena</h1>
+        <p class="auth-side-sub">El token del email es temporal. Una vez guardada la nueva contrasena, podras entrar de nuevo.</p>
+
+        <div class="auth-side-points">
+          <div class="auth-side-point"><i class="fas fa-lock"></i><span>Cambio seguro</span></div>
+          <div class="auth-side-point"><i class="fas fa-hourglass-half"></i><span>Token 30 minutos</span></div>
+          <div class="auth-side-point"><i class="fas fa-right-to-bracket"></i><span>Login inmediato</span></div>
+        </div>
+      </section>
+
+      <section class="auth-panel auth-card">
+        <header class="auth-panel-head">
+          <h1 class="auth-panel-title gradient-text">Crear nueva contrasena</h1>
+          <p class="auth-panel-sub">El link puede expirar (30 minutos).</p>
+        </header>
+
+        <div class="auth-panel-body">
+          <div id="err" class="auth-alert" role="alert">Token invalido o expirado.</div>
+
+          <form method="POST" action="/reset" autocomplete="off">
+            <input type="hidden" id="token" name="token" value="" />
+
+            <div class="auth-field">
+              <label class="auth-label" for="pass">Nueva contrasena</label>
+              <input class="auth-input" id="pass" name="pass" type="password" placeholder="Minimo 8 caracteres" required />
+            </div>
+
+            <button class="btn btn-primary auth-submit" type="submit">Guardar</button>
+          </form>
+
+          <div class="auth-links">
+            <a class="auth-muted-link" href="/login">Volver</a>
+            <a class="auth-muted-link" href="/forgot">Reenviar link</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      (function () {
+        const sp = new URLSearchParams(location.search);
+        const token = sp.get('token') || '';
+        const err = sp.get('err');
+        const tokenInput = document.getElementById('token');
+        if (tokenInput) tokenInput.value = token;
+        const errBox = document.getElementById('err');
+        if (errBox && err === '1') errBox.style.display = 'block';
+      })();
+    </script>
+  </body>
+</html>

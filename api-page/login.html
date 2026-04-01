@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Login</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <link rel="stylesheet" href="/styles.css?v=20260401-1" />
+  </head>
+  <body class="auth-page">
+    <main class="auth-shell" role="main">
+      <section class="auth-side">
+        <p class="auth-side-kicker">MelodiaAPI Access</p>
+        <h1 class="auth-side-title">Bienvenido al panel privado</h1>
+        <p class="auth-side-sub">Autenticate para usar API keys, monitoreo en vivo y herramientas para bots.</p>
+
+        <div class="auth-side-points">
+          <div class="auth-side-point"><i class="fas fa-wave-square"></i><span>Status realtime</span></div>
+          <div class="auth-side-point"><i class="fas fa-key"></i><span>API keys seguras</span></div>
+          <div class="auth-side-point"><i class="fas fa-bolt"></i><span>Playground integrado</span></div>
+        </div>
+      </section>
+
+      <section class="auth-panel auth-card">
+        <header class="auth-panel-head">
+          <h1 id="loginTitle" class="auth-panel-title gradient-text">MelodyApi</h1>
+          <p id="loginSub" class="auth-panel-sub">Accede a la API y a la documentacion con tu correo o usuario.</p>
+        </header>
+
+        <div class="auth-panel-body">
+          <div id="err" class="auth-alert" role="alert">Credenciales invalidas.</div>
+
+          <form id="loginForm" method="POST" action="/login" autocomplete="on">
+            <input type="hidden" id="next" name="next" value="/" />
+
+            <div class="auth-field">
+              <label class="auth-label">Rol</label>
+              <div class="auth-role-switch" id="roleSwitch" role="tablist" aria-label="Rol de login">
+                <button type="button" class="auth-role-pill active" data-role="user" aria-selected="true">Usuario</button>
+                <button type="button" class="auth-role-pill" data-role="developer" aria-selected="false">Developer</button>
+                <button type="button" class="auth-role-pill" data-role="owner" aria-selected="false">Owner</button>
+              </div>
+              <p id="roleHint" class="auth-role-hint">Acceso normal para usuarios registrados.</p>
+            </div>
+
+            <div class="auth-field">
+              <label id="idLabel" class="auth-label" for="id">Correo o usuario</label>
+              <input class="auth-input" id="id" name="id" type="text" inputmode="email" placeholder="tu@email.com" required />
+            </div>
+
+            <div class="auth-field">
+              <label class="auth-label" for="pass">Contrasena</label>
+              <input class="auth-input" id="pass" name="pass" type="password" placeholder="********" required />
+            </div>
+
+            <button class="btn btn-primary auth-submit" type="submit">Entrar</button>
+          </form>
+
+          <div id="userLinks" class="auth-links">
+            <a class="auth-muted-link" href="/register">Crear cuenta</a>
+            <a class="auth-muted-link" href="/forgot">Olvidaste tu contrasena?</a>
+          </div>
+
+          <div id="staffLinks" class="auth-links" style="display: none;">
+            <a class="auth-muted-link" href="/login">Volver a usuario</a>
+            <a class="auth-muted-link" href="/">Inicio</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      (function () {
+        const sp = new URLSearchParams(location.search);
+        const next = sp.get('next') || '/';
+        const err = sp.get('err');
+        const path = location.pathname;
+
+        const title = document.getElementById('loginTitle');
+        const sub = document.getElementById('loginSub');
+        const form = document.getElementById('loginForm');
+        const roleSwitch = document.getElementById('roleSwitch');
+        const roleHint = document.getElementById('roleHint');
+        const idLabel = document.getElementById('idLabel');
+        const idInput = document.getElementById('id');
+        const userLinks = document.getElementById('userLinks');
+        const staffLinks = document.getElementById('staffLinks');
+
+        const nextInput = document.getElementById('next');
+        if (nextInput) nextInput.value = next;
+        const errBox = document.getElementById('err');
+        if (errBox && err === '1') errBox.style.display = 'block';
+
+        const roles = {
+          user: {
+            title: 'MelodyApi',
+            sub: 'Accede a la API y a la documentacion con tu cuenta.',
+            action: '/login',
+            idLabel: 'Correo',
+            placeholder: 'tu@email.com',
+            hint: 'Acceso normal para usuarios registrados.',
+            showUserLinks: true
+          },
+          developer: {
+            title: 'Developer Login',
+            sub: 'Acceso de developer (monitor y soporte).',
+            action: '/dev/login',
+            idLabel: 'Developer ID',
+            placeholder: 'DEV_ID',
+            hint: 'Cuenta staff configurada por el owner.',
+            showUserLinks: false
+          },
+          owner: {
+            title: 'Owner Login',
+            sub: 'Acceso de owner (administracion).',
+            action: '/owner/login',
+            idLabel: 'Owner ID',
+            placeholder: 'OWNER_ID',
+            hint: 'Cuenta staff configurada por el owner.',
+            showUserLinks: false
+          }
+        };
+
+        const setRole = (role) => {
+          const cfg = roles[role] || roles.user;
+          if (title) title.textContent = cfg.title;
+          if (sub) sub.textContent = cfg.sub;
+          if (form) form.action = cfg.action;
+          if (idLabel) idLabel.textContent = cfg.idLabel;
+          if (idInput) {
+            idInput.placeholder = cfg.placeholder;
+            idInput.inputMode = role === 'user' ? 'email' : 'text';
+          }
+          if (roleHint) roleHint.textContent = cfg.hint;
+
+          if (userLinks) userLinks.style.display = cfg.showUserLinks ? 'flex' : 'none';
+          if (staffLinks) staffLinks.style.display = cfg.showUserLinks ? 'none' : 'flex';
+
+          if (roleSwitch) {
+            roleSwitch.querySelectorAll('.auth-role-pill').forEach((btn) => {
+              const isActive = btn.getAttribute('data-role') === role;
+              btn.classList.toggle('active', isActive);
+              btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+            });
+          }
+        };
+
+        const initialRole = path.startsWith('/owner/login') ? 'owner' : path.startsWith('/dev/login') ? 'developer' : 'user';
+        setRole(initialRole);
+
+        if (roleSwitch) {
+          roleSwitch.addEventListener('click', (e) => {
+            const btn = e.target.closest('.auth-role-pill');
+            if (!btn) return;
+            const role = btn.getAttribute('data-role');
+            setRole(role);
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>

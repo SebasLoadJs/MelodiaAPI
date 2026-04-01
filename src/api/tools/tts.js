@@ -146,14 +146,15 @@ async function tts(text) {
 module.exports = function(app) {
 app.get('/tools/text-to-speech', async (req, res) => {
        const { text } = req.query
-        try {
-            let anu = await tts(text)  
-            res.status(200).json({
-                status: true,
-                result: anu
-            });
-        } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
-        }
-});
+         try {
+             let anu = await tts(text)  
+             res.status(200).json({
+                 status: true,
+                 result: anu
+             });
+         } catch (error) {
+             const msg = error && error.message ? error.message : 'Upstream error'
+             return res.status(502).json({ status: false, code: 502, error: msg })
+         }
+ });
 }

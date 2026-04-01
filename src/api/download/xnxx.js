@@ -100,7 +100,8 @@ app.get('/search/xnxx', async (req, res) => {
                 result: results.result
             });
         } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
+            const msg = (error && (error.message || error.msg)) ? (error.message || error.msg) : 'Upstream error'
+            return res.status(502).json({ status: false, code: 502, error: msg })
         }
 })
 
@@ -109,6 +110,18 @@ app.get('/download/xnxx', async (req, res) => {
         try {
             if (!url) {
               return res.status(400).json({ status: false, error: 'Parametro "url" es requerido.' });
+            }
+
+            // Basic URL validation: only xnxx.com
+            let parsed
+            try {
+              parsed = new URL(String(url))
+            } catch {
+              return res.status(400).json({ status: false, code: 400, error: 'URL invalida.' })
+            }
+            const host = String(parsed.hostname || '').toLowerCase()
+            if (!host.endsWith('xnxx.com')) {
+              return res.status(400).json({ status: false, code: 400, error: 'Solo se permiten URLs de XNXX.' })
             }
 
             // Prefer yt-dlp (generic), fallback to xnxx scraper.
@@ -132,7 +145,8 @@ app.get('/download/xnxx', async (req, res) => {
               });
             }
         } catch (error) {
-            res.status(500).json({ status: false, error: error.message });
+            const msg = error && error.message ? error.message : 'Downloader fallo'
+            return res.status(502).json({ status: false, code: 502, error: msg });
         }
 })
 }

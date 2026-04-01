@@ -121,6 +121,8 @@ const getBuffer = async (url, options = {}) => {
 			method: 'GET',
 			url: safeUrl,
 			headers: {
+				'User-Agent':
+					'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
 				'DNT': 1,
 				'Upgrade-Insecure-Request': 1,
 				...(options.headers || {})
@@ -188,6 +190,63 @@ const fetchText = async (url, options = {}) => {
 	}
 }
 
+function cleanErrorMessage(err, fallback = 'Internal Error') {
+	const msg = err && err.message ? String(err.message) : String(fallback || 'Internal Error')
+	return msg.replace(/^Error:\s*/i, '').trim() || String(fallback || 'Internal Error')
+}
+
+function inferErrorStatus(err, opts = {}) {
+	const options = opts && typeof opts === 'object' ? opts : {}
+	if (Number.isInteger(options.status) && options.status >= 400 && options.status <= 599) {
+		return options.status
+	}
+
+	const direct = err && (err.statusCode || err.status)
+	if (Number.isInteger(direct) && direct >= 400 && direct <= 599) return direct
+
+	const responseStatus = err && err.response && err.response.status
+	if (Number.isInteger(responseStatus) && responseStatus >= 400 && responseStatus <= 599) {
+		if (options.upstream && responseStatus >= 500) return 502
+		return responseStatus
+	}
+
+	const msg = cleanErrorMessage(err, '').toLowerCase()
+	if (msg.includes('timeout') || msg.includes('timed out') || msg.includes('econnaborted') || msg.includes('etimedout')) {
+		return options.upstream ? 504 : 408
+	}
+	if (msg.includes('unauthorized')) return 401
+	if (msg.includes('forbidden')) return 403
+	if (msg.includes('not found')) return 404
+	if (msg.includes('required') || msg.includes('missing') || msg.includes('invalida') || msg.includes('invalid')) return 400
+
+	return options.upstream ? 502 : 500
+}
+
+function sendApiError(res, err, opts = {}) {
+	const options = opts && typeof opts === 'object' ? opts : {}
+	const status = inferErrorStatus(err, options)
+	const fallback = options.fallback || (options.upstream ? 'Upstream error' : 'Internal Error')
+	const message = cleanErrorMessage(err, fallback)
+
+	if (!res || typeof res.status !== 'function') {
+		return { status: false, code: status, error: message }
+	}
+	if (res.headersSent) {
+		try {
+			res.end()
+		} catch {
+			// ignore
+		}
+		return null
+	}
+
+	return res.status(status).json({
+		status: false,
+		code: status,
+		error: message
+	})
+}
+
 const runtime = function (seconds = process.uptime()) {
 	seconds = Number(seconds)
 	const d = Math.floor(seconds / (3600 * 24))
@@ -204,5 +263,9 @@ const runtime = function (seconds = process.uptime()) {
 global.getBuffer = getBuffer
 global.fetchJson = fetchJson
 global.fetchText = fetchText
+global.assertSafeUrl = assertSafeUrl
+global.cleanErrorMessage = cleanErrorMessage
+global.inferErrorStatus = inferErrorStatus
+global.sendApiError = sendApiError
 global.runtime = runtime
 global.totalreq = 0

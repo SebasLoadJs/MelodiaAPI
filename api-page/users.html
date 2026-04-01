@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="MelodiaAPI - Users" />
+  <link rel="icon" href="/src/icon.png" type="image/png" />
+  <title id="page"></title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <link rel="stylesheet" href="/styles.css?v=20260401-1" />
+</head>
+<body data-page="users">
+  <div id="loadingScreen">
+    <div class="spinner-wrapper">
+      <svg class="spinner-logo" width="80" height="80" viewBox="0 0 100 100">
+        <circle class="spinner-path" cx="50" cy="50" r="40" fill="none" stroke-width="8" />
+        <circle class="spinner-animation" cx="50" cy="50" r="40" fill="none" stroke-width="8" />
+      </svg>
+      <p>Loading<span class="loading-dots">...</span></p>
+    </div>
+  </div>
+
+  <aside class="side-nav">
+    <div class="side-nav-logo">
+      <span id="sideNavName">API</span>
+      <div id="versionHeader" class="badge-pill"></div>
+    </div>
+    <nav class="side-nav-links">
+      <a href="/" class="side-nav-link"><i class="fas fa-home"></i><span>Home</span></a>
+      <a href="/status" class="side-nav-link"><i class="fas fa-signal"></i><span>Status</span></a>
+      <a href="/apis" class="side-nav-link"><i class="fas fa-plug"></i><span>APIs</span></a>
+      <a href="/docs" class="side-nav-link"><i class="fas fa-book"></i><span>Documentation</span></a>
+      <a href="/snoopy" class="side-nav-link"><i class="fas fa-image"></i><span>Snoopy</span></a>
+      <a href="/account" class="side-nav-link"><i class="fas fa-credit-card"></i><span>Billing</span></a>
+      <a id="staffUsersNavLink" href="/users" class="side-nav-link d-none"><i class="fas fa-users"></i><span>Users</span></a>
+      <a id="ownerNavLink" href="/owner" class="side-nav-link d-none"><i class="fas fa-crown"></i><span>Owner</span></a>
+      <a id="ownerSettingsNavLink" href="/settings" class="side-nav-link d-none"><i class="fas fa-gear"></i><span>Settings</span></a>
+      <a href="https://github.com/melodiabl" target="_blank" class="side-nav-link"><i class="fa-brands fa-github"></i><span>GitHub</span></a>
+    </nav>
+    <div class="nav-collapse-btn" aria-label="Toggle navigation"><i class="fas fa-angle-left"></i></div>
+  </aside>
+
+  <main class="main-wrapper">
+    <header class="main-header">
+      <button class="menu-toggle" type="button" aria-label="Menu"><i class="fas fa-bars"></i></button>
+      <div class="header-spacer"></div>
+      <div class="header-actions">
+        <button id="notifBell" class="notification-bell" aria-label="Notifications" type="button">
+          <i class="far fa-bell"></i>
+          <span id="notifBadge" class="notification-badge d-none">0</span>
+        </button>
+        <button id="acctBtn" class="account-btn" type="button" aria-label="Account">
+          <span id="acctAvatar" class="account-avatar" aria-hidden="true"></span>
+          <span id="acctName" class="account-name" aria-hidden="true">Cuenta</span>
+        </button>
+
+        <div id="acctPanel" class="acct-panel" aria-hidden="true">
+          <div class="acct-head">
+            <div>
+              <p class="acct-kicker">Cuenta</p>
+              <h6 class="acct-title" id="acctEmail">-</h6>
+            </div>
+            <a class="acct-logout" href="/logout">Salir</a>
+          </div>
+          <div class="acct-body">
+            <div class="acct-row">
+              <label class="acct-label" for="profileName">Nombre</label>
+              <input id="profileName" class="acct-input" type="text" placeholder="Tu nombre" />
+            </div>
+            <div class="acct-row">
+              <label class="acct-label" for="profileAvatarFile">Subir foto (desde tu dispositivo)</label>
+              <input id="profileAvatarFile" class="acct-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
+              <button id="profileUpload" class="btn btn-primary" type="button" style="width: 100%; margin-top: 10px;">Subir foto</button>
+            </div>
+            <button id="profileSave" class="btn btn-primary" type="button" style="width: 100%;">Guardar</button>
+          </div>
+        </div>
+
+        <div id="notifPanel" class="notif-panel" aria-hidden="true">
+          <div class="notif-head">
+            <div>
+              <p class="notif-kicker">Cuenta</p>
+              <h6 class="notif-title">Notificaciones</h6>
+            </div>
+            <div class="notif-actions">
+              <button id="notifReadAll" class="notif-action" type="button">Marcar todo leido</button>
+              <button id="notifClearAll" class="notif-action notif-action-danger" type="button">Eliminar todo</button>
+            </div>
+          </div>
+          <div id="notifList" class="notif-list"></div>
+        </div>
+      </div>
+    </header>
+
+    <section id="users" class="api-section owner-section">
+      <h2 class="section-title">Usuarios</h2>
+      <p class="section-description">Vista staff (owner/developer): lista de usuarios y asignacion de planes.</p>
+
+      <div class="ops-strip" aria-label="Resumen de usuarios">
+        <article class="ops-stat">
+          <p class="ops-stat-label">Usuarios</p>
+          <p id="usersTotalKpi" class="ops-stat-value">-</p>
+        </article>
+        <article class="ops-stat">
+          <p class="ops-stat-label">Mostrando</p>
+          <p id="usersFilteredKpi" class="ops-stat-value">-</p>
+        </article>
+        <article class="ops-stat">
+          <p class="ops-stat-label">Planes</p>
+          <p id="usersPlansKpi" class="ops-stat-value">-</p>
+        </article>
+        <article class="ops-stat">
+          <p class="ops-stat-label">Acceso</p>
+          <p id="usersRoleKpi" class="ops-stat-value">-</p>
+        </article>
+      </div>
+
+      <div class="owner-grid">
+        <div class="owner-card" style="grid-column: 1 / -1;">
+          <div class="owner-card-head">
+            <h3 class="owner-card-title">Buscar</h3>
+            <p class="owner-card-sub">Busca por email, nombre o id. Luego asigna plan manualmente.</p>
+          </div>
+          <div class="owner-form">
+            <div class="owner-row">
+              <div class="owner-col">
+                <label class="owner-label" for="userSearch">Buscar</label>
+                <input id="userSearch" class="owner-input" type="text" placeholder="email / nombre / id" />
+              </div>
+              <div class="owner-col">
+                <label class="owner-label" for="userLimit">Limite</label>
+                <select id="userLimit" class="owner-input">
+                  <option value="25">25</option>
+                  <option value="50" selected>50</option>
+                  <option value="100">100</option>
+                  <option value="200">200</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="owner-row">
+              <div class="owner-col">
+                <button id="usersReload" class="btn btn-outline-secondary" type="button"><i class="fas fa-rotate"></i> Recargar</button>
+              </div>
+              <div class="owner-col">
+                <button id="usersClear" class="btn btn-outline-secondary" type="button"><i class="fas fa-broom"></i> Limpiar</button>
+              </div>
+            </div>
+
+            <p id="usersMeta" class="small" style="color: var(--text-muted); margin: 0;">-</p>
+          </div>
+        </div>
+
+        <div class="owner-card" style="grid-column: 1 / -1;">
+          <div class="owner-card-head">
+            <h3 class="owner-card-title">Planes</h3>
+            <p class="owner-card-sub">Edita limites y precios (manual). Se refleja en /account y /users.</p>
+          </div>
+          <div class="owner-form">
+            <div id="plansEditor"></div>
+          </div>
+        </div>
+
+        <div class="owner-card" style="grid-column: 1 / -1;">
+          <div class="owner-card-head">
+            <h3 class="owner-card-title">Lista</h3>
+            <p class="owner-card-sub">Selecciona un plan y guarda. El usuario queda con ese plan.</p>
+          </div>
+          <div class="owner-form">
+            <div id="usersList" class="users-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="main-footer">
+      <div class="footer-content">
+        <div id="wm" class="copyright"></div>
+        <div class="footer-middle">
+          <div class="theme-switcher">
+            <span>Light</span>
+            <label class="switch">
+              <input type="checkbox" id="themeToggle" />
+              <span class="slider round"></span>
+            </label>
+            <span>Dark</span>
+          </div>
+        </div>
+        <div class="footer-links">
+          <a href="https://github.com/melodiabl/MelodiaAPI" class="footer-link"><i class="fab fa-github"></i> Repo</a>
+          <a href="mailto:melodiaapi@proton.me" class="footer-link"><i class="fas fa-envelope"></i> Contact</a>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <div class="toast-container">
+    <div id="notificationToast" class="toast" role="alert" aria-live="assertive" aria-atomic="true">
+      <div class="toast-header">
+        <i class="toast-icon fas fa-info-circle me-2"></i>
+        <strong class="me-auto toast-title">Notification</strong>
+        <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+      </div>
+      <div class="toast-body">This is a notification message.</div>
+    </div>
+  </div>
+
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js" defer></script>
+  <script src="/socket.io/socket.io.js" defer></script>
+  <script src="/js/base.js?v=20260401-1" defer></script>
+  <script src="/js/page-users.js?v=20260401-1" defer></script>
+</body>
+</html>

@@ -127,6 +127,714 @@ document.addEventListener('DOMContentLoaded', async () => {
         bsToast.show();
     };
 
+    // Notifications (real, per-user)
+    const notif = {
+        bell: document.getElementById('notifBell'),
+        badge: document.getElementById('notifBadge'),
+        panel: document.getElementById('notifPanel'),
+        list: document.getElementById('notifList'),
+        readAll: document.getElementById('notifReadAll'),
+        open: false,
+        sse: null,
+        lastUnread: 0
+    };
+
+    const fmtTime = (iso) => {
+        try {
+            const d = new Date(iso);
+            return d.toLocaleString();
+        } catch {
+            return '';
+        }
+    };
+
+    const setBadge = (unread) => {
+        const n = Number(unread || 0);
+        notif.lastUnread = n;
+        if (!notif.badge) return;
+        if (n > 0) {
+            notif.badge.textContent = String(Math.min(n, 99));
+            notif.badge.classList.remove('d-none');
+        } else {
+            notif.badge.textContent = '0';
+            notif.badge.classList.add('d-none');
+        }
+    };
+
+    const renderNotifList = (items) => {
+        if (!notif.list) return;
+        const arr = Array.isArray(items) ? items : [];
+        if (!arr.length) {
+            notif.list.innerHTML = '<div class="notif-empty">No hay notificaciones.</div>';
+            return;
+        }
+
+        notif.list.innerHTML = arr.map((n) => {
+            const isRead = !!n.readAt;
+            const title = (n.title || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const body = (n.body || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const time = fmtTime(n.createdAt);
+            return `
+                <article class="notif-item ${isRead ? 'read' : ''}" data-id="${n.id}" data-href="${n.href || ''}">
+                    <span class="notif-dot" aria-hidden="true"></span>
+                    <div class="notif-meta">
+                        <p class="notif-item-title">${title}</p>
+                        <p class="notif-item-body">${body}</p>
+                        <p class="notif-item-time">${time}</p>
+                    </div>
+                </article>
+            `;
+        }).join('');
+    };
+
+    const fetchNotifications = async () => {
+        const res = await fetch('/notifications?limit=25');
+        if (!res.ok) throw new Error('No se pudo cargar notificaciones');
+        const data = await res.json();
+        const unread = data && data.result ? data.result.unread : 0;
+        const items = data && data.result ? data.result.notifications : [];
+        setBadge(unread);
+        renderNotifList(items);
+    };
+
+    const openPanel = async () => {
+        if (!notif.panel) return;
+        notif.open = true;
+        notif.panel.classList.add('open');
+        notif.panel.setAttribute('aria-hidden', 'false');
+        try {
+            await fetchNotifications();
+        } catch (e) {
+            showToast(e && e.message ? e.message : 'Error', 'error');
+        }
+    };
+
+    const closePanel = () => {
+        if (!notif.panel) return;
+        notif.open = false;
+        notif.panel.classList.remove('open');
+        notif.panel.setAttribute('aria-hidden', 'true');
+    };
+
+    if (notif.bell && notif.panel) {
+        notif.bell.addEventListener('click', async (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (notif.open) closePanel();
+            else await openPanel();
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!notif.open) return;
+            if (e.target.closest('#notifPanel') || e.target.closest('#notifBell')) return;
+            closePanel();
+        });
+    }
+
+    if (notif.readAll) {
+        notif.readAll.addEventListener('click', async (e) => {
+            e.preventDefault();
+            try {
+                const res = await fetch('/notifications/read-all', { method: 'POST' });
+                if (!res.ok) throw new Error('No se pudo marcar todo leido');
+                await fetchNotifications();
+                showToast('Notificaciones marcadas como leidas', 'success');
+            } catch (err) {
+                showToast(err && err.message ? err.message : 'Error', 'error');
+            }
+        });
+    }
+
+    if (notif.list) {
+        notif.list.addEventListener('click', async (e) => {
+            const item = e.target.closest('.notif-item');
+            if (!item) return;
+            const id = item.getAttribute('data-id');
+            const href = item.getAttribute('data-href');
+            try {
+                await fetch(`/notifications/${encodeURIComponent(id)}/read`, { method: 'POST' });
+                item.classList.add('read');
+                const next = Math.max(0, notif.lastUnread - 1);
+                setBadge(next);
+            } catch {}
+
+            if (href && href.startsWith('/')) {
+                closePanel();
+                location.href = href;
+            }
+        });
+    }
+
+    // SSE for unread counter updates
+    try {
+        notif.sse = new EventSource('/notifications/stream');
+        notif.sse.addEventListener('unread', (ev) => {
+            try {
+                const payload = JSON.parse(ev.data || '{}');
+                if (typeof payload.unread === 'number') setBadge(payload.unread);
+            } catch {}
+        });
+    } catch {
+        // ignore
+    }
+
+    // Socket.IO realtime (broadcast + monitor + notifications)
+    const rt = {
+        socket: null,
+        connected: false
+    };
+
+    const connectSocket = () => {
+        if (typeof window.io !== 'function') return;
+        try {
+            rt.socket = window.io({
+                transports: ['websocket', 'polling'],
+                withCredentials: true
+            });
+            rt.socket.on('connect', () => {
+                rt.connected = true;
+            });
+            rt.socket.on('disconnect', () => {
+                rt.connected = false;
+            });
+
+            rt.socket.on('notification:new', async (n) => {
+                try {
+                    const title = n && n.title ? String(n.title) : 'Notificacion';
+                    const body = n && n.body ? String(n.body) : '';
+                    const type = n && n.type ? String(n.type) : 'info';
+                    showToast(`${title}${body ? ': ' + body : ''}`, type);
+
+                    // Update badge/list
+                    try {
+                        const res = await fetch('/notifications/unread');
+                        const data = await res.json().catch(() => null);
+                        const unread = data && data.result ? data.result.unread : null;
+                        if (typeof unread === 'number') setBadge(unread);
+                    } catch {}
+
+                    if (notif.open) {
+                        await fetchNotifications().catch(() => {});
+                    }
+                } catch {
+                    // ignore
+                }
+            });
+
+            rt.socket.on('monitor:alert', (p) => {
+                try {
+                    const up = !!(p && p.up);
+                    const url = p && p.url ? String(p.url) : 'service';
+                    const type = up ? 'success' : 'error';
+                    const msg = up
+                        ? `Recuperado: ${url}`
+                        : `Caida: ${url}`;
+                    showToast(msg, type);
+                } catch {}
+            });
+
+            rt.socket.on('monitor:update', (p) => {
+                try {
+                    if (!p || !p.target) return;
+                    updateServiceCard(String(p.target), p);
+                } catch {}
+            });
+        } catch {
+            // ignore
+        }
+    };
+
+    connectSocket();
+
+    // Status section
+    const status = {
+        refresh: document.getElementById('statusRefresh'),
+        services: document.getElementById('statusServices'),
+        incidents: document.getElementById('statusIncidents'),
+        broadcasts: document.getElementById('statusBroadcasts'),
+        last: null
+    };
+
+    const escapeHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+    const fmtAgo = (iso) => {
+        try {
+            const t = new Date(iso).getTime();
+            if (!Number.isFinite(t)) return '';
+            const sec = Math.max(0, Math.floor((Date.now() - t) / 1000));
+            if (sec < 10) return 'just now';
+            if (sec < 60) return `${sec}s ago`;
+            const min = Math.floor(sec / 60);
+            if (min < 60) return `${min}m ago`;
+            const h = Math.floor(min / 60);
+            if (h < 24) return `${h}h ago`;
+            const d = Math.floor(h / 24);
+            return `${d}d ago`;
+        } catch {
+            return '';
+        }
+    };
+
+    const renderServices = (services) => {
+        if (!status.services) return;
+        const entries = Object.entries(services || {});
+        if (!entries.length) {
+            status.services.innerHTML = '<div class="status-empty">No hay servicios monitoreados.</div>';
+            return;
+        }
+
+        status.services.innerHTML = entries
+            .sort((a, b) => String(a[0]).localeCompare(String(b[0])))
+            .map(([k, v]) => {
+                const up = v && typeof v.up === 'boolean' ? v.up : null;
+                const cls = up === true ? 'up' : up === false ? 'down' : 'unknown';
+                const label = up === true ? 'UP' : up === false ? 'DOWN' : 'UNKNOWN';
+                const latency = v && typeof v.lastLatencyMs === 'number' ? `${v.lastLatencyMs} ms` : '-';
+                const checked = v && v.lastCheckedAt ? fmtAgo(v.lastCheckedAt) : '';
+                const err = v && v.lastError ? escapeHtml(v.lastError) : '';
+                return `
+                  <article class="status-service ${cls}" data-target="${escapeHtml(k)}">
+                    <div class="status-service-top">
+                      <div class="status-service-name">${escapeHtml(k)}</div>
+                      <div class="status-pill ${cls}">${label}</div>
+                    </div>
+                    <div class="status-service-meta">
+                      <div class="status-meta"><span>Latency</span><strong>${latency}</strong></div>
+                      <div class="status-meta"><span>Checked</span><strong>${escapeHtml(checked || '-')}</strong></div>
+                    </div>
+                    ${err ? `<div class="status-service-err">${err}</div>` : ''}
+                  </article>
+                `;
+            })
+            .join('');
+    };
+
+    const renderIncidents = (incidents) => {
+        if (!status.incidents) return;
+        const arr = Array.isArray(incidents) ? incidents : [];
+        if (!arr.length) {
+            status.incidents.innerHTML = '<div class="status-empty">Sin incidentes recientes.</div>';
+            return;
+        }
+        status.incidents.innerHTML = arr
+            .map((it) => {
+                const open = !it.endedAt;
+                const cls = open ? 'open' : 'closed';
+                const title = escapeHtml(it.target || 'service');
+                const t = it.startedAt ? new Date(it.startedAt).toLocaleString() : '';
+                const end = it.endedAt ? new Date(it.endedAt).toLocaleString() : '';
+                const badge = open ? 'OPEN' : 'RESOLVED';
+                return `
+                  <div class="incident-item ${cls}">
+                    <div class="incident-top">
+                      <div class="incident-title">${title}</div>
+                      <div class="incident-badge">${badge}</div>
+                    </div>
+                    <div class="incident-time">${escapeHtml(t)}${end ? ' → ' + escapeHtml(end) : ''}</div>
+                  </div>
+                `;
+            })
+            .join('');
+    };
+
+    const renderBroadcasts = (broadcasts) => {
+        if (!status.broadcasts) return;
+        const arr = Array.isArray(broadcasts) ? broadcasts : [];
+        if (!arr.length) {
+            status.broadcasts.innerHTML = '<div class="status-empty">Sin anuncios.</div>';
+            return;
+        }
+        status.broadcasts.innerHTML = arr
+            .map((b) => {
+                const t = b.createdAt ? new Date(b.createdAt).toLocaleString() : '';
+                const title = escapeHtml(b.title || 'Broadcast');
+                const body = escapeHtml(b.body || '');
+                const href = b.href ? String(b.href) : '';
+                const link = href ? `<a class="broadcast-link" href="${escapeHtml(href)}">Open</a>` : '';
+                return `
+                  <div class="broadcast-item">
+                    <div class="broadcast-top">
+                      <div class="broadcast-title">${title}</div>
+                      <div class="broadcast-time">${escapeHtml(t)}</div>
+                    </div>
+                    <div class="broadcast-body">${body}</div>
+                    ${link}
+                  </div>
+                `;
+            })
+            .join('');
+    };
+
+    async function loadStatus() {
+        const res = await fetch('/status.json');
+        if (!res.ok) throw new Error('No se pudo cargar status');
+        const data = await res.json();
+        status.last = data && data.result ? data.result : null;
+        renderServices(status.last && status.last.services);
+        renderIncidents(status.last && status.last.incidents);
+        renderBroadcasts(status.last && status.last.broadcasts);
+    }
+
+    function updateServiceCard(target, p) {
+        if (!status.services) return;
+        const safe = (window.CSS && typeof CSS.escape === 'function')
+            ? CSS.escape(target)
+            : String(target).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+        const el = status.services.querySelector(`[data-target="${safe}"]`);
+        if (!el) return;
+        const up = typeof p.up === 'boolean' ? p.up : null;
+        el.classList.remove('up', 'down', 'unknown');
+        el.classList.add(up === true ? 'up' : up === false ? 'down' : 'unknown');
+        const pill = el.querySelector('.status-pill');
+        if (pill) {
+            pill.classList.remove('up', 'down', 'unknown');
+            pill.classList.add(up === true ? 'up' : up === false ? 'down' : 'unknown');
+            pill.textContent = up === true ? 'UP' : up === false ? 'DOWN' : 'UNKNOWN';
+        }
+        const metas = el.querySelectorAll('.status-meta strong');
+        if (metas && metas.length >= 2) {
+            metas[0].textContent = typeof p.lastLatencyMs === 'number' ? `${p.lastLatencyMs} ms` : '-';
+            metas[1].textContent = p.lastCheckedAt ? fmtAgo(p.lastCheckedAt) : '-';
+        }
+        const errBox = el.querySelector('.status-service-err');
+        const err = p.lastError ? String(p.lastError) : '';
+        if (err && errBox) errBox.textContent = err;
+        else if (err && !errBox) {
+            const div = document.createElement('div');
+            div.className = 'status-service-err';
+            div.textContent = err;
+            el.appendChild(div);
+        } else if (!err && errBox) {
+            errBox.remove();
+        }
+    }
+
+    if (status.refresh) {
+        status.refresh.addEventListener('click', async () => {
+            try {
+                await loadStatus();
+                showToast('Status actualizado', 'success');
+            } catch (e) {
+                showToast(e && e.message ? e.message : 'Error', 'error');
+            }
+        });
+    }
+
+    // Initial load
+    loadStatus().catch(() => {});
+
+    // Account (profile)
+    const acct = {
+        btn: document.getElementById('acctBtn'),
+        panel: document.getElementById('acctPanel'),
+        avatar: document.getElementById('acctAvatar'),
+        name: document.getElementById('acctName'),
+        email: document.getElementById('acctEmail'),
+        inName: document.getElementById('profileName'),
+        inAvatar: document.getElementById('profileAvatar'),
+        inAvatarFile: document.getElementById('profileAvatarFile'),
+        upload: document.getElementById('profileUpload'),
+        save: document.getElementById('profileSave'),
+        open: false,
+        me: null
+    };
+
+    const initials = (text) => {
+        const s = String(text || '').trim();
+        if (!s) return 'U';
+        const parts = s.split(/\s+/).filter(Boolean);
+        const a = (parts[0] || '').charAt(0);
+        const b = (parts.length > 1 ? parts[parts.length - 1].charAt(0) : '');
+        return (a + b).toUpperCase();
+    };
+
+    const renderAccount = () => {
+        if (!acct.me) return;
+        const displayName = acct.me.name || (acct.me.email ? acct.me.email.split('@')[0] : 'Cuenta');
+        if (acct.name) acct.name.textContent = displayName;
+        if (acct.email) acct.email.textContent = acct.me.email || 'Admin';
+
+        if (acct.inName) acct.inName.value = acct.me.name || '';
+        if (acct.inAvatar) acct.inAvatar.value = acct.me.avatarUrl || '';
+
+        if (acct.avatar) {
+            acct.avatar.innerHTML = '';
+            if (acct.me.avatarUrl) {
+                const img = document.createElement('img');
+                img.src = acct.me.avatarUrl;
+                img.alt = displayName;
+                img.loading = 'lazy';
+                img.onerror = () => {
+                    acct.avatar.innerHTML = initials(displayName);
+                };
+                acct.avatar.appendChild(img);
+            } else {
+                acct.avatar.textContent = initials(displayName);
+            }
+        }
+
+        const ro = !!acct.me.readOnly;
+        if (acct.inName) acct.inName.disabled = ro;
+        if (acct.inAvatar) acct.inAvatar.disabled = ro;
+        if (acct.save) acct.save.disabled = ro;
+    };
+
+    // Owner-only UI
+    const ownerUi = {
+        nav: document.getElementById('ownerNavLink'),
+        section: document.getElementById('owner'),
+        inTitle: document.getElementById('broadcastTitle'),
+        inBody: document.getElementById('broadcastBody'),
+        inType: document.getElementById('broadcastType'),
+        inAudience: document.getElementById('broadcastAudience'),
+        inHref: document.getElementById('broadcastHref'),
+        send: document.getElementById('broadcastSend'),
+        targets: document.getElementById('monitorTargets'),
+        saveTargets: document.getElementById('monitorSave'),
+        inited: false
+    };
+
+    const isOwner = () => {
+        const role = acct.me && acct.me.role ? String(acct.me.role).toLowerCase() : '';
+        return role === 'owner';
+    };
+
+    const applyRoleUI = () => {
+        const showOwner = isOwner();
+        if (ownerUi.nav) ownerUi.nav.classList.toggle('d-none', !showOwner);
+        if (ownerUi.section) ownerUi.section.classList.toggle('d-none', !showOwner);
+        if (showOwner) initOwnerTools();
+    };
+
+    const initOwnerTools = () => {
+        if (ownerUi.inited) return;
+        ownerUi.inited = true;
+
+        const loadTargets = async () => {
+            const res = await fetch('/monitor/targets');
+            if (!res.ok) throw new Error('No se pudo cargar targets');
+            const data = await res.json().catch(() => null);
+            const list = data && data.result && data.result.targets ? data.result.targets : [];
+            if (ownerUi.targets) ownerUi.targets.value = Array.isArray(list) ? list.join('\n') : '';
+        };
+
+        const saveTargets = async () => {
+            const raw = ownerUi.targets ? ownerUi.targets.value : '';
+            const targets = String(raw)
+                .split(/\r?\n/)
+                .map((s) => s.trim())
+                .filter(Boolean);
+
+            const res = await fetch('/monitor/targets', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ targets }),
+                credentials: 'same-origin'
+            });
+            const data = await res.json().catch(() => null);
+            if (!res.ok) throw new Error((data && data.error) ? data.error : 'No se pudo guardar');
+            showToast('Targets guardados', 'success');
+            await loadStatus().catch(() => {});
+        };
+
+        const sendBroadcast = async () => {
+            const payload = {
+                type: ownerUi.inType ? ownerUi.inType.value : 'info',
+                title: ownerUi.inTitle ? ownerUi.inTitle.value : '',
+                body: ownerUi.inBody ? ownerUi.inBody.value : '',
+                href: ownerUi.inHref ? ownerUi.inHref.value : null,
+                audience: ownerUi.inAudience ? ownerUi.inAudience.value : 'global'
+            };
+
+            const res = await fetch('/owner/broadcast', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+                credentials: 'same-origin'
+            });
+            const data = await res.json().catch(() => null);
+            if (!res.ok) throw new Error((data && data.error) ? data.error : 'No se pudo enviar');
+
+            showToast('Broadcast enviado', 'success');
+            if (ownerUi.inTitle) ownerUi.inTitle.value = '';
+            if (ownerUi.inBody) ownerUi.inBody.value = '';
+            if (ownerUi.inHref) ownerUi.inHref.value = '';
+            await loadStatus().catch(() => {});
+        };
+
+        if (ownerUi.saveTargets) {
+            ownerUi.saveTargets.addEventListener('click', async () => {
+                try {
+                    await saveTargets();
+                } catch (e) {
+                    showToast(e && e.message ? e.message : 'Error', 'error');
+                }
+            });
+        }
+
+        if (ownerUi.send) {
+            ownerUi.send.addEventListener('click', async () => {
+                try {
+                    await sendBroadcast();
+                } catch (e) {
+                    showToast(e && e.message ? e.message : 'Error', 'error');
+                }
+            });
+        }
+
+        loadTargets().catch(() => {});
+    };
+
+    const fetchMe = async () => {
+        const res = await fetch('/me');
+        if (res.status === 401) {
+            location.href = '/login?next=' + encodeURIComponent(location.pathname + location.search);
+            return null;
+        }
+        if (!res.ok) throw new Error('No se pudo cargar tu cuenta');
+        const data = await res.json();
+        return data && data.result ? data.result : null;
+    };
+
+    const openAcct = async () => {
+        if (!acct.panel) return;
+        acct.open = true;
+        acct.panel.classList.add('open');
+        acct.panel.setAttribute('aria-hidden', 'false');
+        try {
+            if (!acct.me) acct.me = await fetchMe();
+            renderAccount();
+            applyRoleUI();
+        } catch (e) {
+            showToast(e && e.message ? e.message : 'Error', 'error');
+        }
+    };
+
+    const closeAcct = () => {
+        if (!acct.panel) return;
+        acct.open = false;
+        acct.panel.classList.remove('open');
+        acct.panel.setAttribute('aria-hidden', 'true');
+    };
+
+    if (acct.btn && acct.panel) {
+        acct.btn.addEventListener('click', async (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            // close notifications if open
+            if (notif.open) closePanel();
+            if (acct.open) closeAcct();
+            else await openAcct();
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!acct.open) return;
+            if (e.target.closest('#acctPanel') || e.target.closest('#acctBtn')) return;
+            closeAcct();
+        });
+    }
+
+    if (acct.save) {
+        acct.save.addEventListener('click', async () => {
+            try {
+                const payload = {
+                    name: acct.inName ? acct.inName.value : '',
+                    avatarUrl: acct.inAvatar ? acct.inAvatar.value : ''
+                };
+
+                const res = await fetch('/me/profile', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                    credentials: 'same-origin'
+                });
+                const data = await res.json().catch(() => null);
+                if (!res.ok) throw new Error((data && data.error) ? data.error : 'No se pudo guardar');
+
+                acct.me = {
+                    uid: data.result.id,
+                    email: data.result.email,
+                    name: data.result.name,
+                    avatarUrl: data.result.avatarUrl,
+                    role: data.result.role,
+                    readOnly: false
+                };
+                renderAccount();
+                applyRoleUI();
+                showToast('Perfil actualizado', 'success');
+            } catch (e) {
+                showToast(e && e.message ? e.message : 'Error', 'error');
+            }
+        });
+    }
+
+    if (acct.upload) {
+        acct.upload.addEventListener('click', async () => {
+            try {
+                const file = acct.inAvatarFile && acct.inAvatarFile.files ? acct.inAvatarFile.files[0] : null;
+                if (!file) throw new Error('Selecciona una imagen primero');
+
+                const fd = new FormData();
+                fd.append('avatar', file);
+
+                const res = await fetch('/me/avatar', { method: 'POST', body: fd, credentials: 'same-origin' });
+                const data = await res.json().catch(() => null);
+                if (!res.ok) throw new Error((data && data.error) ? data.error : 'No se pudo subir');
+
+                acct.me = {
+                    uid: data.result.id,
+                    email: data.result.email,
+                    name: data.result.name,
+                    avatarUrl: data.result.avatarUrl,
+                    role: data.result.role,
+                    readOnly: false
+                };
+                if (acct.inAvatar) acct.inAvatar.value = acct.me.avatarUrl || '';
+                if (acct.inAvatarFile) acct.inAvatarFile.value = '';
+                renderAccount();
+                applyRoleUI();
+                showToast('Foto subida', 'success');
+            } catch (e) {
+                showToast(e && e.message ? e.message : 'Error', 'error');
+            }
+        });
+    }
+
+    if (acct.inAvatarFile) {
+        acct.inAvatarFile.addEventListener('change', () => {
+            const file = acct.inAvatarFile.files ? acct.inAvatarFile.files[0] : null;
+            if (!file) return;
+            if (!/^image\/(png|jpeg|webp|gif)$/i.test(String(file.type || ''))) {
+                showToast('Formato no permitido. Usa JPG/PNG/WebP/GIF.', 'error');
+                acct.inAvatarFile.value = '';
+                return;
+            }
+            try {
+                const previewUrl = URL.createObjectURL(file);
+                if (acct.avatar) {
+                    acct.avatar.innerHTML = '';
+                    const img = document.createElement('img');
+                    img.src = previewUrl;
+                    img.alt = 'Preview';
+                    img.onload = () => URL.revokeObjectURL(previewUrl);
+                    img.onerror = () => URL.revokeObjectURL(previewUrl);
+                    acct.avatar.appendChild(img);
+                }
+            } catch {
+                // ignore
+            }
+        });
+    }
+
+    // Load account summary for header
+    try {
+        acct.me = await fetchMe();
+        renderAccount();
+        applyRoleUI();
+    } catch {
+        // ignore
+    }
+
     // Check for saved theme preference
     const themeToggle = document.getElementById('themeToggle');
     
@@ -310,7 +1018,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 
                 const categoryElement = document.createElement('div');
                 categoryElement.className = 'category-section';
-                categoryElement.style.animationDelay = `${categoryIndex * 0.2}s`;
+                categoryElement.style.transitionDelay = `${categoryIndex * 0.08}s`;
                 
                 const categoryHeader = document.createElement('h3');
                 categoryHeader.className = 'category-header';
@@ -344,7 +1052,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     itemCol.dataset.name = item.name;
                     itemCol.dataset.desc = item.desc;
                     itemCol.dataset.category = category.name;
-                    itemCol.style.animationDelay = `${index * 0.05 + 0.3}s`;
+                    itemCol.style.transitionDelay = `${index * 0.035}s`;
                     
                     const heroSection = document.createElement('div');
                     heroSection.className = 'hero-section';
@@ -1065,12 +1773,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
 
         // Add bell notification dropdown on click
-        const notificationBell = document.querySelector('.notification-bell');
-        if (notificationBell) {
-            notificationBell.addEventListener('click', () => {
-                showToast('2 new updates available', 'info');
-            });
-        }
+        // Notification bell is handled by the real notification system.
         
     } catch (error) {
         console.error('Error loading settings:', error);
@@ -1090,7 +1793,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         }, 1000);
     }
     
-    // Animate in API items as they come into view
+    // Animate in cards/sections as they come into view
     const observeElements = () => {
         const observer = new IntersectionObserver((entries) => {
             entries.forEach(entry => {
@@ -1103,9 +1806,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             threshold: 0.1
         });
         
-        document.querySelectorAll('.api-item:not(.in-view)').forEach(item => {
-            observer.observe(item);
-        });
+        document
+            .querySelectorAll('.api-item:not(.in-view), .category-section:not(.in-view)')
+            .forEach((el) => observer.observe(el));
     };
     
     // Call on load and whenever content might change

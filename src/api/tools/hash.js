@@ -4,8 +4,16 @@ const allowed = new Set(['md5', 'sha1', 'sha224', 'sha256', 'sha384', 'sha512'])
 
 module.exports = function (app) {
   app.get('/tools/hash', async (req, res) => {
-    const { text = '', algo = 'sha256' } = req.query;
+    const { text, algo = 'sha256' } = req.query;
     const normalized = String(algo).toLowerCase();
+
+    if (!text) {
+      return res.status(400).json({
+        status: false,
+        code: 400,
+        error: 'Parametro "text" es requerido.'
+      })
+    }
 
     if (!allowed.has(normalized)) {
       return res.status(400).json({

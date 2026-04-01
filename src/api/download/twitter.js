@@ -2,18 +2,26 @@ const axios = require("axios")
 const cheerio = require("cheerio")
 const { getDirectUrl, getInfo } = require('../../lib/ytdlp');
 
+function isTwitterHost(hostname) {
+    const h = String(hostname || '').toLowerCase()
+    return h === 'twitter.com' || h.endsWith('.twitter.com') || h === 'x.com' || h.endsWith('.x.com')
+}
+
 async function downloadFromTwitter(id) {
     try {
         const url = 'https://ssstwitter.com';
         const response = await axios.get(url, {
             headers: {
                 'User-Agent': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36'
-            }
+            },
+            timeout: 15000,
+            maxContentLength: 1024 * 1024 * 5
         });
 
         const $ = cheerio.load(response.data);
-        const form = $('form.pure-form.pure-g.hide-after-request');
-        const includeVals = form.attr('include-vals');
+        const form = $('form[include-vals]').first();
+        const includeVals = String(form.attr('include-vals') || '');
+        if (!includeVals) throw new Error('Cannot find include-vals values.');
         const ttMatch = includeVals.match(/tt:'([^']+)'/);
         const tsMatch = includeVals.match(/ts:(\d+)/);
 
@@ -38,16 +46,18 @@ async function downloadFromTwitter(id) {
                 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
                 'User-Agent': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36',
                 'Referer': 'https://ssstwitter.com/result_normal'
-            }
+            },
+            timeout: 20000,
+            maxContentLength: 1024 * 1024 * 8
         });
 
         const $result = cheerio.load(postResponse.data);
         const downloads = [];
         $result('.result_overlay a.download_link').each((i, element) => {
-            const text = $(element).text().trim();
-            const url = $(element).attr('href');
-            if (url) {
-                downloads.push({ text, url });
+            const text = $result(element).text().trim();
+            const href = $result(element).attr('href');
+            if (href) {
+                downloads.push({ text, url: href });
             }
         });
 
@@ -66,9 +76,23 @@ async function downloadFromTwitter(id) {
 module.exports = function (app) {
 app.get('/download/twitter', async (req, res) => {
        const { url } = req.query
-        try {
+         try {
             if (!url) {
                 return res.status(400).json({ status: false, error: 'Parametro "url" es requerido.' });
+            }
+
+            // Basic URL validation
+            let parsed
+            try {
+                parsed = new URL(String(url))
+            } catch {
+                return res.status(400).json({ status: false, code: 400, error: 'URL invalida.' })
+            }
+            if (!/^https?:$/.test(String(parsed.protocol || ''))) {
+                return res.status(400).json({ status: false, code: 400, error: 'URL invalida.' })
+            }
+            if (!isTwitterHost(parsed.hostname)) {
+                return res.status(400).json({ status: false, code: 400, error: 'Solo se permiten URLs de Twitter/X.' })
             }
 
             // Prefer yt-dlp (more stable across sites), fallback to ssstwitter scraper.
@@ -94,11 +118,21 @@ app.get('/download/twitter', async (req, res) => {
                     result: results.downloads
                 });
             }
-        } catch (error) {
-            res.status(500).json({
+            } catch (error) {
+            const msg = error && error.message ? error.message : 'Downloader fallo'
+            const low = String(msg).toLowerCase()
+            if (low.includes('no video could be found') || low.includes('no video') || low.includes('no formats')) {
+                return res.status(404).json({
+                    status: false,
+                    code: 404,
+                    error: 'No se encontro video en ese tweet.'
+                })
+            }
+            return res.status(502).json({
                 status: false,
-                error: error.message
+                code: 502,
+                error: msg
             });
-        }
+            }
 });
 }

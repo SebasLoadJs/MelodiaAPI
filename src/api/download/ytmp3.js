@@ -3,6 +3,13 @@ const fetch = require('node-fetch')
 const { getDirectAudioUrl, getDirectVideoUrl, getInfo } = require('../../lib/ytdlp')
 const { spawn } = require('child_process')
 
+function apiError(res, err, opts = {}) {
+	if (typeof sendApiError === 'function') return sendApiError(res, err, opts)
+	const status = Number(opts && opts.status) || 500
+	const msg = err && err.message ? String(err.message) : 'Internal Error'
+	return res.status(status).json({ status: false, code: status, error: msg })
+}
+
 function isAllowedMediaHost(hostname) {
 	const h = String(hostname || '').toLowerCase()
 	return (
@@ -18,13 +25,11 @@ async function transcodeToMp3(req, res, directUrl) {
 	try {
 		u = new URL(String(directUrl))
 	} catch {
-		res.status(502)
-		return res.end('Bad upstream URL')
+		return apiError(res, new Error('Bad upstream URL'), { status: 502, upstream: true })
 	}
 
 	if (!isAllowedMediaHost(u.hostname)) {
-		res.status(502)
-		return res.end('Upstream host not allowed')
+		return apiError(res, new Error('Upstream host not allowed'), { status: 502, upstream: true })
 	}
 
 	// MP3 transcoding is not seekable; ignore Range to avoid broken playback.
@@ -45,8 +50,8 @@ async function transcodeToMp3(req, res, directUrl) {
 		})
 	} catch (e) {
 		const status = e && e.response ? e.response.status : 502
-		res.status(status)
-		return res.end('Upstream error')
+		const code = status === 404 ? 404 : 502
+		return apiError(res, e, { status: code, upstream: true, fallback: 'Upstream error' })
 	}
 
 	res.status(200)
@@ -94,13 +99,11 @@ async function streamUpstream(req, res, directUrl) {
 	try {
 		u = new URL(String(directUrl))
 	} catch {
-		res.status(502)
-		return res.end('Bad upstream URL')
+		return apiError(res, new Error('Bad upstream URL'), { status: 502, upstream: true })
 	}
 
 	if (!isAllowedMediaHost(u.hostname)) {
-		res.status(502)
-		return res.end('Upstream host not allowed')
+		return apiError(res, new Error('Upstream host not allowed'), { status: 502, upstream: true })
 	}
 
 	const range = req.headers.range
@@ -122,8 +125,8 @@ async function streamUpstream(req, res, directUrl) {
 		})
 	} catch (e) {
 		const status = e && e.response ? e.response.status : 502
-		res.status(status)
-		return res.end('Upstream error')
+		const code = status === 404 ? 404 : 502
+		return apiError(res, e, { status: code, upstream: true, fallback: 'Upstream error' })
 	}
 
 	const h = upstream.headers || {}
@@ -290,7 +293,7 @@ app.get('/download/ytmp3', async (req, res) => {
                 });
             }
         } catch (error) {
-            res.status(502).json({ status: false, code: 502, error: error.message });
+			return apiError(res, error, { upstream: true, fallback: 'Upstream error' })
         }
 });
 
@@ -326,7 +329,7 @@ app.get('/download/ytmp4', async (req, res) => {
                 });
             }
         } catch (error) {
-            res.status(502).json({ status: false, code: 502, error: error.message });
+			return apiError(res, error, { upstream: true, fallback: 'Upstream error' })
         }
 });
 }

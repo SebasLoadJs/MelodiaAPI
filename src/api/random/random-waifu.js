@@ -17,7 +17,8 @@ module.exports = function(app) {
             });
             res.end(pedo);
         } catch (error) {
-            res.status(500).send(`Error: ${error.message}`);
+            const msg = error && error.message ? error.message : 'Upstream error'
+            return res.status(502).json({ status: false, code: 502, error: msg })
         }
     });
 };
