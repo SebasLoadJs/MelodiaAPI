@@ -432,6 +432,15 @@
       "name": "Tools",
       "items": [
         {
+          "name": "IP Tracker",
+          "desc": "Geolocalizacion de IPs e ISPs",
+          "path": "/tools/ip-tracker?ip=",
+          "status": "ready",
+          "params": {
+            "ip": "8.8.8.8"
+          }
+        },
+        {
           "name": "Text-to-speech",
           "desc": "Tts anime character",
           "path": "/tools/text-to-speech?text=",

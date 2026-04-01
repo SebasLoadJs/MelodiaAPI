@@ -748,7 +748,7 @@
         const itemCategoryName = String(category && category.name ? category.name : '');
 
         const itemCol = document.createElement('div');
-        itemCol.className = 'col-md-6 col-lg-4 api-item';
+        itemCol.className = 'col-md-6 col-lg-4 api-item stagger-item';
         itemCol.dataset.name = item.name;
         itemCol.dataset.desc = item.desc;
         itemCol.dataset.category = category.name;
@@ -757,9 +757,10 @@
         itemCol.dataset.path = itemPath;
         itemCol.dataset.tags = `${String(item && item.name ? item.name : '')} ${String(item && item.desc ? item.desc : '')} ${itemCategoryName} ${itemPath}`.toLowerCase();
         itemCol.style.transitionDelay = `${index * 0.035}s`;
+        itemCol.style.animationDelay = `${index * 0.045}s`;
 
         const card = document.createElement('div');
-        card.className = 'hero-section';
+        card.className = 'hero-section api-card';
 
         const info = document.createElement('div');
         const title = document.createElement('h5');

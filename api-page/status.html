@@ -12,7 +12,14 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <link rel="stylesheet" href="/styles.css?v=20260401-1" />
 </head>
-<body data-page="status">
+<body data-page="status" class="dark-mode">
+
+  <div class="orb-container">
+    <div class="glowing-orb orb-1 animate-orb-float"></div>
+    <div class="glowing-orb orb-2 animate-orb-float-reverse"></div>
+    <div class="glowing-orb orb-3 animate-orb-float"></div>
+  </div>
+
   <div id="loadingScreen">
     <div class="spinner-wrapper">
       <svg class="spinner-logo" width="80" height="80" viewBox="0 0 100 100">
@@ -23,7 +30,7 @@
     </div>
   </div>
 
-  <aside class="side-nav">
+  <aside class="side-nav glass-sidebar">
     <div class="side-nav-logo">
       <span id="sideNavName">API</span>
       <div id="versionHeader" class="badge-pill"></div>
@@ -44,10 +51,16 @@
   </aside>
 
   <main class="main-wrapper">
-    <header class="main-header">
+    <header class="main-header glass-header">
       <button class="menu-toggle" type="button" aria-label="Menu"><i class="fas fa-bars"></i></button>
       <div class="header-spacer"></div>
       <div class="header-actions">
+        
+        <!-- Theme Toggle -->
+        <button id="headerThemeToggle" data-theme-toggle="button" class="header-theme-toggle" type="button" aria-label="Toggle theme" title="Cambiar tema">
+          <i class="fas fa-sun icon-sun"></i>
+          <i class="fas fa-moon icon-moon"></i>
+        </button>
         <button id="notifBell" class="notification-bell" aria-label="Notifications" type="button">
           <i class="far fa-bell"></i>
           <span id="notifBadge" class="notification-badge d-none">0</span>
@@ -57,7 +70,7 @@
           <span id="acctName" class="account-name" aria-hidden="true">Cuenta</span>
         </button>
 
-        <div id="acctPanel" class="acct-panel" aria-hidden="true">
+        <div id="acctPanel" class="acct-panel glass-panel" aria-hidden="true">
           <div class="acct-head">
             <div>
               <p class="acct-kicker">Cuenta</p>
@@ -79,7 +92,7 @@
           </div>
         </div>
 
-        <div id="notifPanel" class="notif-panel" aria-hidden="true">
+        <div id="notifPanel" class="notif-panel glass-panel" aria-hidden="true">
           <div class="notif-head">
             <div>
               <p class="notif-kicker">Cuenta</p>
