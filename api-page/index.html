@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="es" class="dark">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -39,18 +40,30 @@
     }
   </script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" />
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap"
+    rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <link rel="stylesheet" href="/styles.css?v=20260402-1" />
   <style>
-    body { font-family: 'Outfit', sans-serif; }
+    body {
+      font-family: 'Outfit', sans-serif;
+    }
 
     /* Glow Sidebar Links */
-    .side-nav-link { transition: all 0.25s ease; }
-    .side-nav-link:hover .nav-icon-wrap { transform: scale(1.15); }
+    .side-nav-link {
+      transition: all 0.25s ease;
+    }
+
+    .side-nav-link:hover .nav-icon-wrap {
+      transform: scale(1.15);
+    }
+
     .nav-icon-wrap {
-      width: 36px; height: 36px;
-      display: flex; align-items: center; justify-content: center;
+      width: 36px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       border-radius: 10px;
       transition: all 0.25s ease;
       font-size: 15px;
@@ -59,16 +72,26 @@
     /* Quick Cards hover */
     .quick-card {
       transition: all 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-      position: relative; overflow: hidden;
+      position: relative;
+      overflow: hidden;
     }
+
     .quick-card::before {
       content: '';
-      position: absolute; inset: 0;
-      background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, transparent 60%);
-      opacity: 0; transition: opacity 0.3s;
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0%, transparent 60%);
+      opacity: 0;
+      transition: opacity 0.3s;
     }
-    .quick-card:hover { transform: translateY(-6px) scale(1.02); }
-    .quick-card:hover::before { opacity: 1; }
+
+    .quick-card:hover {
+      transform: translateY(-6px) scale(1.02);
+    }
+
+    .quick-card:hover::before {
+      opacity: 1;
+    }
 
     /* Stats bounce on load */
     .stat-num {
@@ -80,10 +103,19 @@
 
     /* Animated border */
     @keyframes border-rotate {
-      0% { background-position: 0% 50%; }
-      50% { background-position: 100% 50%; }
-      100% { background-position: 0% 50%; }
+      0% {
+        background-position: 0% 50%;
+      }
+
+      50% {
+        background-position: 100% 50%;
+      }
+
+      100% {
+        background-position: 0% 50%;
+      }
     }
+
     .neon-border {
       background: linear-gradient(270deg, #a855f7, #ec4899, #38bdf8, #a855f7);
       background-size: 400% 400%;
@@ -92,35 +124,78 @@
 
     /* Shimmer effect */
     @keyframes shimmer {
-      0% { transform: translateX(-100%); }
-      100% { transform: translateX(100%); }
+      0% {
+        transform: translateX(-100%);
+      }
+
+      100% {
+        transform: translateX(100%);
+      }
     }
+
     .shimmer-overlay::after {
-      content: ''; position: absolute;
-      top: 0; left: 0; right: 0; bottom: 0;
-      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.05), transparent);
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05), transparent);
       animation: shimmer 2.5s infinite;
     }
 
     /* Slide in stagger */
-    .stagger-1 { animation: slide-in-up 0.5s ease 0.05s both; }
-    .stagger-2 { animation: slide-in-up 0.5s ease 0.15s both; }
-    .stagger-3 { animation: slide-in-up 0.5s ease 0.25s both; }
-    .stagger-4 { animation: slide-in-up 0.5s ease 0.35s both; }
-    .stagger-5 { animation: slide-in-up 0.5s ease 0.45s both; }
+    .stagger-1 {
+      animation: slide-in-up 0.5s ease 0.05s both;
+    }
+
+    .stagger-2 {
+      animation: slide-in-up 0.5s ease 0.15s both;
+    }
+
+    .stagger-3 {
+      animation: slide-in-up 0.5s ease 0.25s both;
+    }
+
+    .stagger-4 {
+      animation: slide-in-up 0.5s ease 0.35s both;
+    }
+
+    .stagger-5 {
+      animation: slide-in-up 0.5s ease 0.45s both;
+    }
 
     @keyframes slide-in-up {
-      from { opacity: 0; transform: translateY(16px); }
-      to   { opacity: 1; transform: translateY(0); }
+      from {
+        opacity: 0;
+        transform: translateY(16px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
     }
 
     /* Icon glow */
-    .icon-glow-purple { filter: drop-shadow(0 0 8px rgba(168,85,247,0.7)); }
-    .icon-glow-pink   { filter: drop-shadow(0 0 8px rgba(236,72,153,0.7)); }
-    .icon-glow-cyan   { filter: drop-shadow(0 0 8px rgba(56,189,248,0.7)); }
-    .icon-glow-green  { filter: drop-shadow(0 0 8px rgba(16,185,129,0.7)); }
+    .icon-glow-purple {
+      filter: drop-shadow(0 0 8px rgba(168, 85, 247, 0.7));
+    }
+
+    .icon-glow-pink {
+      filter: drop-shadow(0 0 8px rgba(236, 72, 153, 0.7));
+    }
+
+    .icon-glow-cyan {
+      filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.7));
+    }
+
+    .icon-glow-green {
+      filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.7));
+    }
   </style>
 </head>
+
 <body data-page="home" class="dark-mode">
 
   <!-- Orbs -->
@@ -144,8 +219,11 @@
   <!-- Side Navigation -->
   <aside class="side-nav glass-sidebar">
     <div class="side-nav-logo flex items-center justify-between px-2">
-      <span id="sideNavName" class="text-xl font-black text-white tracking-widest drop-shadow-[0_0_10px_rgba(255,255,255,0.3)]">API</span>
-      <div id="versionHeader" class="ml-2 px-3 py-1 rounded-full bg-pink-500/20 border border-pink-500/50 text-pink-300 text-[10px] font-bold uppercase tracking-widest shadow-[0_0_15px_rgba(236,72,153,0.4)]"></div>
+      <span id="sideNavName"
+        class="text-xl font-black text-white tracking-widest drop-shadow-[0_0_10px_rgba(255,255,255,0.3)]">API</span>
+      <div id="versionHeader"
+        class="ml-2 px-3 py-1 rounded-full bg-pink-500/20 border border-pink-500/50 text-pink-300 text-[10px] font-bold uppercase tracking-widest shadow-[0_0_15px_rgba(236,72,153,0.4)]">
+      </div>
     </div>
 
     <nav class="side-nav-links">
@@ -227,7 +305,8 @@
 
       <div class="header-actions">
         <!-- Theme Toggle -->
-        <button id="headerThemeToggle" data-theme-toggle="button" class="header-theme-toggle" type="button" aria-label="Toggle theme" title="Cambiar tema">
+        <button id="headerThemeToggle" data-theme-toggle="button" class="header-theme-toggle" type="button"
+          aria-label="Toggle theme" title="Cambiar tema">
           <i class="fas fa-sun icon-sun"></i>
           <i class="fas fa-moon icon-moon"></i>
         </button>
@@ -256,8 +335,10 @@
             </div>
             <div class="acct-row">
               <label class="acct-label" for="profileAvatarFile">Subir foto</label>
-              <input id="profileAvatarFile" class="acct-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
-              <button id="profileUpload" class="btn btn-primary" type="button" style="width: 100%; margin-top: 10px;">Subir foto</button>
+              <input id="profileAvatarFile" class="acct-input" type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif" />
+              <button id="profileUpload" class="btn btn-primary" type="button"
+                style="width: 100%; margin-top: 10px;">Subir foto</button>
             </div>
             <button id="profileSave" class="btn btn-primary" type="button" style="width: 100%;">Guardar</button>
           </div>
@@ -285,13 +366,16 @@
         <div class="hero-heading stagger-1">
           <!-- Eyebrow Badge -->
           <div class="inline-flex items-center gap-2 mb-3">
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest bg-purple-500/15 border border-purple-500/30 text-purple-300">
+            <span
+              class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest bg-purple-500/15 border border-purple-500/30 text-purple-300">
               <span class="w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse inline-block"></span>
               Plataforma API
             </span>
           </div>
           <h1 id="name" class="gradient-text text-5xl font-black leading-tight"></h1>
-          <div id="version" class="ml-3 px-3 py-1 rounded-full bg-purple-500/20 border border-purple-500/50 text-purple-300 text-[11px] font-bold uppercase tracking-widest shadow-[0_0_15px_rgba(168,85,247,0.4)] inline-block align-middle mt-2"></div>
+          <div id="version"
+            class="ml-3 px-3 py-1 rounded-full bg-purple-500/20 border border-purple-500/50 text-purple-300 text-[11px] font-bold uppercase tracking-widest shadow-[0_0_15px_rgba(168,85,247,0.4)] inline-block align-middle mt-2">
+          </div>
         </div>
         <p id="description" class="hero-description stagger-2"></p>
         <div id="apiLinks" class="hero-actions stagger-3 flex gap-3 mt-4">
@@ -300,15 +384,18 @@
 
         <!-- Live Stats Strip -->
         <div class="stagger-4 flex flex-wrap gap-3 mt-6">
-          <div class="flex items-center gap-2 px-4 py-2 rounded-full border border-purple-500/30 bg-purple-500/10 backdrop-blur text-sm text-purple-300 font-semibold shadow-[0_0_15px_rgba(168,85,247,0.3)] animate-[float_4s_ease-in-out_infinite]">
+          <div
+            class="flex items-center gap-2 px-4 py-2 rounded-full border border-purple-500/30 bg-purple-500/10 backdrop-blur text-sm text-purple-300 font-semibold shadow-[0_0_15px_rgba(168,85,247,0.3)] animate-[float_4s_ease-in-out_infinite]">
             <i class="fas fa-bolt text-purple-400 icon-glow-purple text-xs animate-[pulse_2s_infinite]"></i>
             <span>61 Endpoints Activos</span>
           </div>
-          <div class="flex items-center gap-2 px-4 py-2 rounded-full border border-cyan-500/30 bg-cyan-500/10 backdrop-blur text-sm text-cyan-300 font-semibold shadow-[0_0_15px_rgba(56,189,248,0.3)] animate-[float_5s_ease-in-out_infinite_1s]">
+          <div
+            class="flex items-center gap-2 px-4 py-2 rounded-full border border-cyan-500/30 bg-cyan-500/10 backdrop-blur text-sm text-cyan-300 font-semibold shadow-[0_0_15px_rgba(56,189,248,0.3)] animate-[float_5s_ease-in-out_infinite_1s]">
             <i class="fas fa-shield-halved text-cyan-400 icon-glow-cyan text-xs animate-[pulse_2s_infinite]"></i>
             <span>API Keys Seguras</span>
           </div>
-          <div class="flex items-center gap-2 px-4 py-2 rounded-full border border-pink-500/30 bg-pink-500/10 backdrop-blur text-sm text-pink-300 font-semibold shadow-[0_0_15px_rgba(236,72,153,0.3)] animate-[float_4s_ease-in-out_infinite_2s]">
+          <div
+            class="flex items-center gap-2 px-4 py-2 rounded-full border border-pink-500/30 bg-pink-500/10 backdrop-blur text-sm text-pink-300 font-semibold shadow-[0_0_15px_rgba(236,72,153,0.3)] animate-[float_4s_ease-in-out_infinite_2s]">
             <i class="fas fa-satellite-dish text-pink-400 icon-glow-pink text-xs animate-[pulse_2s_infinite]"></i>
             <span>Monitor en Vivo</span>
           </div>
@@ -317,27 +404,46 @@
 
       <div class="hero-visual perspective-1000" aria-hidden="true">
         <!-- Terminal Window Frame -->
-        <div class="animate-float relative z-10 w-full max-w-md mx-auto transform rotate-2 hover:rotate-0 transition-all duration-500 hover:scale-105 shadow-[0_20px_50px_rgba(0,0,0,0.5),0_0_60px_rgba(168,85,247,0.25)] rounded-xl group">
+        <div
+          class="animate-float relative z-10 w-full max-w-md mx-auto transform rotate-2 hover:rotate-0 transition-all duration-500 hover:scale-105 shadow-[0_20px_50px_rgba(0,0,0,0.5),0_0_60px_rgba(168,85,247,0.25)] rounded-xl group">
           <!-- Window Header bar -->
-          <div class="flex items-center justify-between px-4 py-3 bg-[#0a0f1d]/90 rounded-t-xl border border-white/10 border-b-0 backdrop-blur-md relative overflow-hidden">
-             <!-- subtle top glare -->
-             <div class="absolute top-0 left-0 right-0 height-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent"></div>
-             
-             <div class="flex gap-2 flex-shrink-0 relative z-10">
-               <div class="w-3.5 h-3.5 rounded-full bg-rose-500 hover:bg-rose-400 transition-colors cursor-pointer shadow-[0_0_10px_rgba(244,63,94,0.6)]"></div>
-               <div class="w-3.5 h-3.5 rounded-full bg-amber-500 hover:bg-amber-400 transition-colors cursor-pointer shadow-[0_0_10px_rgba(245,158,11,0.6)]"></div>
-               <div class="w-3.5 h-3.5 rounded-full bg-emerald-500 hover:bg-emerald-400 transition-colors cursor-pointer shadow-[0_0_10px_rgba(16,185,129,0.6)]"></div>
-             </div>
-             <div class="text-[12px] text-slate-400 font-mono tracking-widest flex-1 text-center font-semibold relative z-10">melodia@server:~</div>
-             <div class="w-12"></div> <!-- space balancer -->
+          <div
+            class="flex items-center justify-between px-4 py-3 bg-[#0a0f1d]/90 rounded-t-xl border border-white/10 border-b-0 backdrop-blur-md relative overflow-hidden">
+            <!-- subtle top glare -->
+            <div
+              class="absolute top-0 left-0 right-0 height-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent">
+            </div>
+
+            <div class="flex gap-2 flex-shrink-0 relative z-10">
+              <div
+                class="w-3.5 h-3.5 rounded-full bg-rose-500 hover:bg-rose-400 transition-colors cursor-pointer shadow-[0_0_10px_rgba(244,63,94,0.6)]">
+              </div>
+              <div
+                class="w-3.5 h-3.5 rounded-full bg-amber-500 hover:bg-amber-400 transition-colors cursor-pointer shadow-[0_0_10px_rgba(245,158,11,0.6)]">
+              </div>
+              <div
+                class="w-3.5 h-3.5 rounded-full bg-emerald-500 hover:bg-emerald-400 transition-colors cursor-pointer shadow-[0_0_10px_rgba(16,185,129,0.6)]">
+              </div>
+            </div>
+            <div
+              class="text-[12px] text-slate-400 font-mono tracking-widest flex-1 text-center font-semibold relative z-10">
+              melodia@server:~</div>
+            <div class="w-12"></div> <!-- space balancer -->
           </div>
           <!-- Body Image -->
-          <div class="relative rounded-b-xl overflow-hidden border border-white/10 border-t-0 bg-[#050811] p-1 shadow-inner">
+          <div
+            class="relative rounded-b-xl overflow-hidden border border-white/10 border-t-0 bg-[#050811] p-1 shadow-inner">
             <!-- Glare effect on hover -->
-            <div class="absolute inset-0 bg-gradient-to-tr from-transparent via-blue-400/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity z-10 pointer-events-none mix-blend-screen scale-150 rotate-45 group-hover:translate-x-10 duration-700"></div>
+            <div
+              class="absolute inset-0 bg-gradient-to-tr from-transparent via-blue-400/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity z-10 pointer-events-none mix-blend-screen scale-150 rotate-45 group-hover:translate-x-10 duration-700">
+            </div>
             <!-- CRT Scanlines -->
-            <div class="absolute inset-0 pointer-events-none z-20" style="background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.15) 2px, rgba(0,0,0,0.15) 4px);"></div>
-            <img id="dynamicImage" class="w-full object-cover rounded-lg shadow-[inset_0_0_20px_rgba(0,0,0,1)] saturate-[1.2] contrast-[1.1] transition-transform duration-700 group-hover:scale-105" src="/src/banner-oguricap.jpg" alt="API Banner" />
+            <div class="absolute inset-0 pointer-events-none z-20"
+              style="background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.15) 2px, rgba(0,0,0,0.15) 4px);">
+            </div>
+            <img id="dynamicImage"
+              class="w-full object-cover rounded-lg shadow-[inset_0_0_20px_rgba(0,0,0,1)] saturate-[1.2] contrast-[1.1] transition-transform duration-700 group-hover:scale-105"
+              src="/src/banner-oguricap.jpg" alt="API Banner" />
           </div>
         </div>
         <div class="shape shape-1"></div>
@@ -356,7 +462,8 @@
           </h2>
           <p class="section-description">Accesos rápidos, estado del sistema y anuncios del owner.</p>
         </div>
-        <a href="/status" class="hidden md:flex items-center gap-2 px-4 py-2 rounded-full border border-white/10 bg-white/5 text-xs text-slate-300 hover:bg-purple-500/10 hover:border-purple-500/30 hover:text-purple-300 transition-all font-semibold">
+        <a href="/status"
+          class="hidden md:flex items-center gap-2 px-4 py-2 rounded-full border border-white/10 bg-white/5 text-xs text-slate-300 hover:bg-purple-500/10 hover:border-purple-500/30 hover:text-purple-300 transition-all font-semibold">
           <i class="fas fa-arrow-up-right-from-square text-[10px]"></i>
           Ver todo
         </a>
@@ -366,112 +473,153 @@
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mt-4">
 
         <!-- APIs Card -->
-        <a href="/apis" class="quick-card stagger-1 group block rounded-3xl p-6" style="background:rgba(10,15,35,0.7);border:1px solid rgba(59,130,246,0.3);backdrop-filter:blur(16px);animation:float 6s ease-in-out infinite;">
+        <a href="/apis" class="quick-card stagger-1 group block rounded-3xl p-6"
+          style="background:rgba(10,15,35,0.7);border:1px solid rgba(59,130,246,0.3);backdrop-filter:blur(16px);animation:float 6s ease-in-out infinite;">
           <div class="flex items-start justify-between gap-3">
             <div class="flex-1">
               <p class="text-xs font-bold uppercase tracking-widest mb-2" style="color:#475569;">Docs &amp; Tester</p>
-              <h3 class="text-xl font-black text-white transition-colors" style="transition:color 0.3s; text-shadow:0 0 10px rgba(255,255,255,0.2);">APIs</h3>
+              <h3 class="text-xl font-black text-white transition-colors"
+                style="transition:color 0.3s; text-shadow:0 0 10px rgba(255,255,255,0.2);">APIs</h3>
               <p class="text-sm mt-2" style="color:#94a3b8;">Explora endpoints y prueba requests en vivo.</p>
             </div>
-            <div class="w-16 h-16 rounded-2xl flex items-center justify-center flex-shrink-0 animate-[pulse_3s_infinite]" style="background:linear-gradient(135deg,#1d4ed8,#0ea5e9);box-shadow:0 0 25px rgba(59,130,246,0.8);">
-              <i class="fas fa-bolt text-white text-2xl group-hover:scale-125 transition-transform duration-300 drop-shadow-[0_0_10px_rgba(255,255,255,0.8)]"></i>
+            <div
+              class="w-16 h-16 rounded-2xl flex items-center justify-center flex-shrink-0 animate-[pulse_3s_infinite]"
+              style="background:linear-gradient(135deg,#1d4ed8,#0ea5e9);box-shadow:0 0 25px rgba(59,130,246,0.8);">
+              <i
+                class="fas fa-bolt text-white text-2xl group-hover:scale-125 transition-transform duration-300 drop-shadow-[0_0_10px_rgba(255,255,255,0.8)]"></i>
             </div>
           </div>
-          <div class="mt-5 flex items-center gap-2 text-sm font-bold uppercase tracking-wider group-hover:tracking-widest transition-all" style="color:#60a5fa;">
+          <div
+            class="mt-5 flex items-center gap-2 text-sm font-bold uppercase tracking-wider group-hover:tracking-widest transition-all"
+            style="color:#60a5fa;">
             <span>Explorar</span><i class="fas fa-arrow-right animate-[slide-in-left_1s_infinite]"></i>
           </div>
         </a>
 
         <!-- Status Card -->
-        <a href="/status" class="quick-card stagger-2 group block rounded-3xl p-6" style="background:rgba(10,15,35,0.7);border:1px solid rgba(16,185,129,0.3);backdrop-filter:blur(16px);animation:float 7s ease-in-out infinite 1s;">
+        <a href="/status" class="quick-card stagger-2 group block rounded-3xl p-6"
+          style="background:rgba(10,15,35,0.7);border:1px solid rgba(16,185,129,0.3);backdrop-filter:blur(16px);animation:float 7s ease-in-out infinite 1s;">
           <div class="flex items-start justify-between gap-3">
             <div class="flex-1">
               <p class="text-xs font-bold uppercase tracking-widest mb-2" style="color:#475569;">Monitor</p>
               <h3 class="text-xl font-black text-white" style="text-shadow:0 0 10px rgba(255,255,255,0.2);">Status</h3>
               <p class="text-sm mt-2" style="color:#94a3b8;">Uptime, latencia e incidentes en tiempo real.</p>
             </div>
-            <div class="w-16 h-16 rounded-2xl flex items-center justify-center flex-shrink-0 animate-[pulse_3s_infinite_0.5s]" style="background:linear-gradient(135deg,#059669,#0ea5e9);box-shadow:0 0 25px rgba(16,185,129,0.8);">
-              <i class="fas fa-wave-square text-white text-2xl group-hover:scale-125 transition-transform duration-300 drop-shadow-[0_0_10px_rgba(255,255,255,0.8)]"></i>
+            <div
+              class="w-16 h-16 rounded-2xl flex items-center justify-center flex-shrink-0 animate-[pulse_3s_infinite_0.5s]"
+              style="background:linear-gradient(135deg,#059669,#0ea5e9);box-shadow:0 0 25px rgba(16,185,129,0.8);">
+              <i
+                class="fas fa-wave-square text-white text-2xl group-hover:scale-125 transition-transform duration-300 drop-shadow-[0_0_10px_rgba(255,255,255,0.8)]"></i>
             </div>
           </div>
-          <div class="mt-5 flex items-center gap-2 text-sm font-bold uppercase tracking-wider group-hover:tracking-widest transition-all" style="color:#34d399;">
+          <div
+            class="mt-5 flex items-center gap-2 text-sm font-bold uppercase tracking-wider group-hover:tracking-widest transition-all"
+            style="color:#34d399;">
             <span>Ver estado</span><i class="fas fa-arrow-right animate-[slide-in-left_1s_infinite]"></i>
           </div>
         </a>
 
         <!-- Docs Card -->
-        <a href="/docs" class="quick-card stagger-3 group block rounded-3xl p-6" style="background:rgba(10,15,35,0.7);border:1px solid rgba(168,85,247,0.3);backdrop-filter:blur(16px);animation:float 6.5s ease-in-out infinite 0.5s;">
+        <a href="/docs" class="quick-card stagger-3 group block rounded-3xl p-6"
+          style="background:rgba(10,15,35,0.7);border:1px solid rgba(168,85,247,0.3);backdrop-filter:blur(16px);animation:float 6.5s ease-in-out infinite 0.5s;">
           <div class="flex items-start justify-between gap-3">
             <div class="flex-1">
               <p class="text-xs font-bold uppercase tracking-widest mb-2" style="color:#475569;">Guía</p>
               <h3 class="text-xl font-black text-white" style="text-shadow:0 0 10px rgba(255,255,255,0.2);">Docs</h3>
               <p class="text-sm mt-2" style="color:#94a3b8;">Referencia completa de endpoints y autenticación.</p>
             </div>
-            <div class="w-16 h-16 rounded-2xl flex items-center justify-center flex-shrink-0 animate-[pulse_3s_infinite_1s]" style="background:linear-gradient(135deg,#7c3aed,#6366f1);box-shadow:0 0 25px rgba(168,85,247,0.8);">
-              <i class="fas fa-book-open-reader text-white text-2xl group-hover:scale-125 transition-transform duration-300 drop-shadow-[0_0_10px_rgba(255,255,255,0.8)]"></i>
+            <div
+              class="w-16 h-16 rounded-2xl flex items-center justify-center flex-shrink-0 animate-[pulse_3s_infinite_1s]"
+              style="background:linear-gradient(135deg,#7c3aed,#6366f1);box-shadow:0 0 25px rgba(168,85,247,0.8);">
+              <i
+                class="fas fa-book-open-reader text-white text-2xl group-hover:scale-125 transition-transform duration-300 drop-shadow-[0_0_10px_rgba(255,255,255,0.8)]"></i>
             </div>
           </div>
-          <div class="mt-5 flex items-center gap-2 text-sm font-bold uppercase tracking-wider group-hover:tracking-widest transition-all" style="color:#c084fc;">
+          <div
+            class="mt-5 flex items-center gap-2 text-sm font-bold uppercase tracking-wider group-hover:tracking-widest transition-all"
+            style="color:#c084fc;">
             <span>Leer docs</span><i class="fas fa-arrow-right animate-[slide-in-left_1s_infinite]"></i>
           </div>
         </a>
 
         <!-- Gallery Card -->
-        <a href="/snoopy" class="quick-card stagger-4 group block rounded-3xl p-6" style="background:rgba(10,15,35,0.7);border:1px solid rgba(236,72,153,0.3);backdrop-filter:blur(16px);animation:float 7.5s ease-in-out infinite 1.5s;">
+        <a href="/snoopy" class="quick-card stagger-4 group block rounded-3xl p-6"
+          style="background:rgba(10,15,35,0.7);border:1px solid rgba(236,72,153,0.3);backdrop-filter:blur(16px);animation:float 7.5s ease-in-out infinite 1.5s;">
           <div class="flex items-start justify-between gap-3">
             <div class="flex-1">
               <p class="text-xs font-bold uppercase tracking-widest mb-2" style="color:#475569;">Media</p>
               <h3 class="text-xl font-black text-white" style="text-shadow:0 0 10px rgba(255,255,255,0.2);">Gallery</h3>
               <p class="text-sm mt-2" style="color:#94a3b8;">Galería de imágenes y contenido multimedia.</p>
             </div>
-            <div class="w-16 h-16 rounded-2xl flex items-center justify-center flex-shrink-0 animate-[pulse_3s_infinite_1.5s]" style="background:linear-gradient(135deg,#be185d,#f43f5e);box-shadow:0 0 25px rgba(236,72,153,0.8);">
-              <i class="fas fa-images text-white text-2xl group-hover:scale-125 transition-transform duration-300 drop-shadow-[0_0_10px_rgba(255,255,255,0.8)]"></i>
+            <div
+              class="w-16 h-16 rounded-2xl flex items-center justify-center flex-shrink-0 animate-[pulse_3s_infinite_1.5s]"
+              style="background:linear-gradient(135deg,#be185d,#f43f5e);box-shadow:0 0 25px rgba(236,72,153,0.8);">
+              <i
+                class="fas fa-images text-white text-2xl group-hover:scale-125 transition-transform duration-300 drop-shadow-[0_0_10px_rgba(255,255,255,0.8)]"></i>
             </div>
           </div>
-          <div class="mt-5 flex items-center gap-2 text-sm font-bold uppercase tracking-wider group-hover:tracking-widest transition-all" style="color:#f472b6;">
+          <div
+            class="mt-5 flex items-center gap-2 text-sm font-bold uppercase tracking-wider group-hover:tracking-widest transition-all"
+            style="color:#f472b6;">
             <span>Ver galería</span><i class="fas fa-arrow-right animate-[slide-in-left_1s_infinite]"></i>
           </div>
         </a>
 
         <!-- Billing Card -->
-        <a href="/account" class="quick-card stagger-5 group block rounded-3xl p-6" style="background:rgba(10,15,35,0.7);border:1px solid rgba(245,158,11,0.3);backdrop-filter:blur(16px);animation:float 6s ease-in-out infinite 2s;">
+        <a href="/account" class="quick-card stagger-5 group block rounded-3xl p-6"
+          style="background:rgba(10,15,35,0.7);border:1px solid rgba(245,158,11,0.3);backdrop-filter:blur(16px);animation:float 6s ease-in-out infinite 2s;">
           <div class="flex items-start justify-between gap-3">
             <div class="flex-1">
               <p class="text-xs font-bold uppercase tracking-widest mb-2" style="color:#475569;">Plan &amp; Uso</p>
               <h3 class="text-xl font-black text-white" style="text-shadow:0 0 10px rgba(255,255,255,0.2);">Billing</h3>
               <p class="text-sm mt-2" style="color:#94a3b8;">Gestiona tu plan, API keys y consumo mensual.</p>
             </div>
-            <div class="w-16 h-16 rounded-2xl flex items-center justify-center flex-shrink-0 animate-[pulse_3s_infinite]" style="background:linear-gradient(135deg,#d97706,#f97316);box-shadow:0 0 25px rgba(245,158,11,0.8);">
-              <i class="fas fa-wallet text-white text-2xl group-hover:scale-125 transition-transform duration-300 drop-shadow-[0_0_10px_rgba(255,255,255,0.8)]"></i>
+            <div
+              class="w-16 h-16 rounded-2xl flex items-center justify-center flex-shrink-0 animate-[pulse_3s_infinite]"
+              style="background:linear-gradient(135deg,#d97706,#f97316);box-shadow:0 0 25px rgba(245,158,11,0.8);">
+              <i
+                class="fas fa-wallet text-white text-2xl group-hover:scale-125 transition-transform duration-300 drop-shadow-[0_0_10px_rgba(255,255,255,0.8)]"></i>
             </div>
           </div>
-          <div class="mt-5 flex items-center gap-2 text-sm font-bold uppercase tracking-wider group-hover:tracking-widest transition-all" style="color:#fbbf24;">
+          <div
+            class="mt-5 flex items-center gap-2 text-sm font-bold uppercase tracking-wider group-hover:tracking-widest transition-all"
+            style="color:#fbbf24;">
             <span>Gestionar</span><i class="fas fa-arrow-right animate-[slide-in-left_1s_infinite]"></i>
           </div>
         </a>
 
         <!-- IP Tracker Card -->
-        <a href="/apis" class="quick-card group block rounded-3xl p-6 relative overflow-hidden" style="background:rgba(5,20,35,0.8);border:1px solid rgba(14,165,233,0.5);backdrop-filter:blur(16px);animation:float 5.5s ease-in-out infinite;box-shadow:0 0 20px rgba(14,165,233,0.2) inset;">
+        <a href="/apis" class="quick-card group block rounded-3xl p-6 relative overflow-hidden"
+          style="background:rgba(5,20,35,0.8);border:1px solid rgba(14,165,233,0.5);backdrop-filter:blur(16px);animation:float 5.5s ease-in-out infinite;box-shadow:0 0 20px rgba(14,165,233,0.2) inset;">
           <!-- Moving background glow line -->
-          <div class="absolute inset-0 z-0 pointer-events-none shine-effect" style="background: linear-gradient(90deg, transparent, rgba(56,189,248,0.2), transparent); transform: skewX(-20deg); animation: shimmer 3s infinite;"></div>
-          
+          <div class="absolute inset-0 z-0 pointer-events-none shine-effect"
+            style="background: linear-gradient(90deg, transparent, rgba(56,189,248,0.2), transparent); transform: skewX(-20deg); animation: shimmer 3s infinite;">
+          </div>
+
           <div class="relative z-10 flex items-start justify-between gap-3">
             <div class="flex-1">
               <p class="text-xs font-bold uppercase tracking-widest mb-2 flex items-center" style="color:#0ea5e9;">
                 <span class="relative flex h-3 w-3 mr-2">
-                  <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
+                  <span
+                    class="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
                   <span class="relative inline-flex rounded-full h-3 w-3 bg-sky-500"></span>
                 </span>
                 Nuevo
               </p>
-              <h3 class="text-xl font-black text-white" style="text-shadow:0 0 10px rgba(255,255,255,0.2);">IP Tracker</h3>
+              <h3 class="text-xl font-black text-white" style="text-shadow:0 0 10px rgba(255,255,255,0.2);">IP Tracker
+              </h3>
               <p class="text-sm mt-2" style="color:#94a3b8;">Geolocalización de IPs e ISPs en tiempo real.</p>
             </div>
-            <div class="w-16 h-16 rounded-2xl flex items-center justify-center flex-shrink-0 animate-[pulse_2s_infinite]" style="background:linear-gradient(135deg,#0284c7,#06b6d4);box-shadow:0 0 25px rgba(14,165,233,0.9);">
-              <i class="fas fa-location-crosshairs text-white text-2xl group-hover:rotate-90 group-hover:scale-125 transition-transform duration-500 drop-shadow-[0_0_10px_rgba(255,255,255,0.8)]"></i>
+            <div
+              class="w-16 h-16 rounded-2xl flex items-center justify-center flex-shrink-0 animate-[pulse_2s_infinite]"
+              style="background:linear-gradient(135deg,#0284c7,#06b6d4);box-shadow:0 0 25px rgba(14,165,233,0.9);">
+              <i
+                class="fas fa-location-crosshairs text-white text-2xl group-hover:rotate-90 group-hover:scale-125 transition-transform duration-500 drop-shadow-[0_0_10px_rgba(255,255,255,0.8)]"></i>
             </div>
           </div>
-          <div class="relative z-10 mt-5 flex items-center gap-2 text-sm font-bold uppercase tracking-wider group-hover:tracking-widest transition-all" style="color:#38bdf8;">
+          <div
+            class="relative z-10 mt-5 flex items-center gap-2 text-sm font-bold uppercase tracking-wider group-hover:tracking-widest transition-all"
+            style="color:#38bdf8;">
             <span>Probar API</span><i class="fas fa-arrow-right animate-[slide-in-left_1s_infinite]"></i>
           </div>
         </a>
@@ -500,7 +648,8 @@
               <p id="homeServicesCount" class="stat-num text-2xl font-black">-</p>
             </div>
             <div class="rounded-xl border border-white/5 bg-white/3 p-4 text-center">
-              <i class="fas fa-triangle-exclamation text-red-400 text-lg mb-2" style="filter: drop-shadow(0 0 6px rgba(239,68,68,0.7))"></i>
+              <i class="fas fa-triangle-exclamation text-red-400 text-lg mb-2"
+                style="filter: drop-shadow(0 0 6px rgba(239,68,68,0.7))"></i>
               <p class="text-xs uppercase tracking-widest text-slate-500 font-bold mb-1">Down</p>
               <p id="homeDownCount" class="stat-num text-2xl font-black">-</p>
             </div>
@@ -547,7 +696,7 @@
           <a href="https://github.com/melodiabl/MelodiaAPI" class="footer-link">
             <i class="fab fa-github"></i> Repo
           </a>
-          <a href="mailto:melodiaapi@proton.me" class="footer-link">
+          <a href="wa.me/595974154768" class="footer-link">
             <i class="fas fa-envelope"></i> Contact
           </a>
         </div>
@@ -574,4 +723,5 @@
   <script src="/js/base.js?v=20260402-1" defer></script>
   <script src="/js/page-home.js?v=20260402-1" defer></script>
 </body>
+
 </html>
