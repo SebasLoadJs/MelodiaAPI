@@ -9,3 +9,4 @@ api.pid
 api-nohup.log
 src/banner-melodia.jpg
 src/banner-oguri.svg
+.vscode/settings.json

@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,10 +9,12 @@
   <title id="page"></title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" />
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <link rel="stylesheet" href="/styles.css?v=20260401-1" />
 </head>
+
 <body data-page="apis" class="dark-mode">
 
   <div class="orb-container">
@@ -91,7 +94,8 @@
       <div class="search-container">
         <div class="input-group">
           <span class="input-group-text" aria-hidden="true"><i class="fas fa-search"></i></span>
-          <input type="text" id="searchInput" class="form-control" placeholder="Search API..." aria-label="Search API" />
+          <input type="text" id="searchInput" class="form-control" placeholder="Search API..."
+            aria-label="Search API" />
           <button class="clear-search" id="clearSearch" aria-label="Clear search" type="button">
             <i class="fas fa-times"></i>
           </button>
@@ -99,9 +103,10 @@
       </div>
 
       <div class="header-actions">
-        
+
         <!-- Theme Toggle -->
-        <button id="headerThemeToggle" data-theme-toggle="button" class="header-theme-toggle" type="button" aria-label="Toggle theme" title="Cambiar tema">
+        <button id="headerThemeToggle" data-theme-toggle="button" class="header-theme-toggle" type="button"
+          aria-label="Toggle theme" title="Cambiar tema">
           <i class="fas fa-sun icon-sun"></i>
           <i class="fas fa-moon icon-moon"></i>
         </button>
@@ -130,8 +135,10 @@
             </div>
             <div class="acct-row">
               <label class="acct-label" for="profileAvatarFile">Subir foto (desde tu dispositivo)</label>
-              <input id="profileAvatarFile" class="acct-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
-              <button id="profileUpload" class="btn btn-primary" type="button" style="width: 100%; margin-top: 10px;">Subir foto</button>
+              <input id="profileAvatarFile" class="acct-input" type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif" />
+              <button id="profileUpload" class="btn btn-primary" type="button"
+                style="width: 100%; margin-top: 10px;">Subir foto</button>
             </div>
             <button id="profileSave" class="btn btn-primary" type="button" style="width: 100%;">Guardar</button>
           </div>
@@ -182,14 +189,15 @@
         </div>
         <div class="footer-links">
           <a href="https://github.com/melodiabl/MelodiaAPI" class="footer-link"><i class="fab fa-github"></i> Repo</a>
-          <a href="mailto:melodiaapi@proton.me" class="footer-link"><i class="fas fa-envelope"></i> Contact</a>
+          <a href="https/wa.me/595974154768" class="footer-link"><i class="fab fa-whatsapp"></i> Contact</a>
         </div>
       </div>
     </footer>
   </main>
 
   <!-- API Response Modal -->
-  <div class="modal fade" id="apiResponseModal" tabindex="-1" aria-labelledby="apiResponseModalLabel" aria-hidden="true">
+  <div class="modal fade" id="apiResponseModal" tabindex="-1" aria-labelledby="apiResponseModalLabel"
+    aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg" id="modalDialog">
       <div class="modal-content glass-modal">
         <div class="modal-header">
@@ -197,12 +205,15 @@
             <h5 class="modal-title" id="apiResponseModalLabel"></h5>
             <p class="modal-desc mb-0" id="apiResponseModalDesc"></p>
           </div>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"><i class="fas fa-times"></i></button>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"><i
+              class="fas fa-times"></i></button>
         </div>
         <div class="modal-body playground-modal-body">
           <div id="apiPlayTabs" class="playground-tabs" role="tablist" aria-label="Playground tabs">
-            <button class="play-tab active" type="button" data-tab="request" role="tab" aria-selected="true">Request</button>
-            <button class="play-tab" type="button" data-tab="response" role="tab" aria-selected="false">Response</button>
+            <button class="play-tab active" type="button" data-tab="request" role="tab"
+              aria-selected="true">Request</button>
+            <button class="play-tab" type="button" data-tab="response" role="tab"
+              aria-selected="false">Response</button>
             <button class="play-tab" type="button" data-tab="headers" role="tab" aria-selected="false">Headers</button>
           </div>
 
@@ -210,7 +221,8 @@
             <div class="endpoint-container">
               <div class="endpoint-label">
                 <span>Endpoint</span>
-                <button class="copy-btn" id="copyEndpoint" title="Copy to clipboard" aria-label="Copy endpoint" type="button">
+                <button class="copy-btn" id="copyEndpoint" title="Copy to clipboard" aria-label="Copy endpoint"
+                  type="button">
                   <i class="far fa-copy"></i>
                 </button>
               </div>
@@ -232,7 +244,8 @@
             <div class="response-container d-none" id="responseContainer">
               <div class="response-label">
                 <span>Response</span>
-                <button class="copy-btn" id="copyResponse" title="Copy to clipboard" aria-label="Copy response" type="button">
+                <button class="copy-btn" id="copyResponse" title="Copy to clipboard" aria-label="Copy response"
+                  type="button">
                   <i class="far fa-copy"></i>
                 </button>
               </div>
@@ -280,4 +293,5 @@
   <script src="/js/base.js?v=20260401-1" defer></script>
   <script src="/js/page-apis.js?v=20260401-1" defer></script>
 </body>
+
 </html>

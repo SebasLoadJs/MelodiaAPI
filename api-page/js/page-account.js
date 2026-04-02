@@ -11,7 +11,7 @@
 
   function showToast(msg, type) {
     if (window.MelodiaApp && window.MelodiaApp.showToast) return window.MelodiaApp.showToast(msg, type);
-    try { console.log('[toast]', type || 'info', msg); } catch {}
+    try { console.log('[toast]', type || 'info', msg); } catch { }
   }
 
   function fmtTime(iso) {
@@ -27,7 +27,7 @@
       if (window.MelodiaApp && typeof window.MelodiaApp.activityPct === 'function') {
         return window.MelodiaApp.activityPct(used);
       }
-    } catch {}
+    } catch { }
 
     const u = Math.max(0, Number(used) || 0);
     if (!u) return 0;
@@ -240,7 +240,7 @@
   }
 
   function getContactFromSettings(settings) {
-    const def = { label: 'Escribirme', url: 'mailto:melodiaapi@proton.me' };
+    const def = { label: 'Escribirme', url: 'https://wa.me/595974154768' };
     const b = settings && settings.billing && typeof settings.billing === 'object' ? settings.billing : null;
     if (b && typeof b.contactUrl === 'string' && b.contactUrl.trim()) {
       return { label: String(b.contactLabel || def.label), url: String(b.contactUrl).trim() };
@@ -394,7 +394,7 @@
               void barEl.offsetWidth;
               barEl.classList.add('usage-bump');
               setTimeout(() => {
-                try { barEl.classList.remove('usage-bump'); } catch {}
+                try { barEl.classList.remove('usage-bump'); } catch { }
               }, 900);
             }
 
@@ -431,7 +431,7 @@
     const contact = getContactFromSettings(settings);
     if (contactBtn) {
       contactBtn.textContent = String(contact.label || 'Escribirme');
-      contactBtn.href = String(contact.url || 'mailto:melodiaapi@proton.me');
+      contactBtn.href = String(contact.url || 'https://wa.me/595974154768');
     }
 
     try {
@@ -503,15 +503,8 @@
 
         if (reqBtn) {
           try {
-            const url = String(contact && contact.url ? contact.url : '');
-            if (url.startsWith('mailto:')) {
-              const p = selectedPlan();
-              const subject = encodeURIComponent(`Compra de plan ${p && p.name ? p.name : planId}`);
-              const body = encodeURIComponent(buildManualPurchaseMessage({ me, plan: p, baseUrl: location.origin }));
-              location.href = url.includes('?') ? `${url}&subject=${subject}&body=${body}` : `${url}?subject=${subject}&body=${body}`;
-            } else {
-              window.open(url || 'mailto:melodiaapi@proton.me', '_blank');
-            }
+            const url = String(contact && contact.url ? contact.url : 'https://wa.me/595974154768');
+            window.open(url, '_blank');
           } catch {
             // ignore
           }
