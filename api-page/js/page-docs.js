@@ -1,6 +1,19 @@
 (function () {
-  window.MelodiaApp.ready.then(() => {
-    const base = location.origin;
+  window.MelodiaApp.ready.then(async () => {
+    let base = location.origin;
+    try {
+      const res = await fetch('/api/status');
+      if (res.ok) {
+        const data = await res.json();
+        const configured = data && data.result && typeof data.result.baseUrl === 'string'
+          ? data.result.baseUrl.trim()
+          : '';
+        if (configured) base = configured.replace(/\/$/, '');
+      }
+    } catch {
+      // ignore
+    }
+
     const a = document.getElementById('docsBaseUrl');
     const b = document.getElementById('docsStatusJson');
     const c = document.getElementById('docsApiStatus');

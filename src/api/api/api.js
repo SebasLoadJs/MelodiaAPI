@@ -1,5 +1,55 @@
 module.exports = function (app) {
 
+function normalizeBaseUrl(value, fallbackProtocol = 'https') {
+    const raw = String(value || '').trim()
+    if (!raw) return ''
+    const candidate = /^https?:\/\//i.test(raw) ? raw : `${fallbackProtocol}://${raw}`
+    try {
+        const u = new URL(candidate)
+        if (u.protocol !== 'http:' && u.protocol !== 'https:') return ''
+        u.pathname = ''
+        u.search = ''
+        u.hash = ''
+        return u.toString().replace(/\/$/, '')
+    } catch {
+        return ''
+    }
+}
+
+function resolvePublicBaseUrl(req) {
+    const fromEnv = normalizeBaseUrl(process.env.PUBLIC_BASE_URL, 'https')
+    if (fromEnv) return fromEnv
+
+    const fromOrigin = normalizeBaseUrl(req && req.headers ? req.headers.origin : '', 'https')
+    if (fromOrigin) return fromOrigin
+
+    const referer = String((req && req.headers && req.headers.referer) || '').trim()
+    if (referer) {
+        try {
+            const u = new URL(referer)
+            const fromReferer = normalizeBaseUrl(`${u.protocol}//${u.host}`, 'https')
+            if (fromReferer) return fromReferer
+        } catch {
+            // ignore invalid referer
+        }
+    }
+
+    const xfProto = String((req && req.headers && req.headers['x-forwarded-proto']) || '').split(',')[0].trim()
+    const xfHost = String((req && req.headers && req.headers['x-forwarded-host']) || '').split(',')[0].trim()
+    const host = xfHost || String((req && req.headers && req.headers.host) || '').trim()
+    if (!host) return ''
+
+    const hostOnly = host.replace(/:\d+$/, '')
+    const isLocalHost = /^(localhost|127\.0\.0\.1|::1|\[::1\])$/i.test(hostOnly)
+
+    let proto = String(xfProto || (req && req.protocol) || '').toLowerCase()
+    if (proto !== 'http' && proto !== 'https') proto = ''
+    if (!proto) proto = isLocalHost ? 'http' : 'https'
+    if (!xfProto && proto === 'http' && !isLocalHost) proto = 'https'
+
+    return normalizeBaseUrl(`${proto}://${host}`, isLocalHost ? 'http' : 'https')
+}
+
 function listRoutes() {
     let anuan = app._router.stack
         .filter(layer => layer.route)
@@ -12,6 +62,7 @@ function listRoutes() {
 
 app.get('/api/status', async (req, res) => {
         try {
+            const baseUrl = resolvePublicBaseUrl(req)
             res.status(200).json({
                 status: true,
                 result: {
@@ -19,7 +70,8 @@ app.get('/api/status', async (req, res) => {
                 totalrequest: global.totalreq.toString(), 
                 totalfitur: `${listRoutes()}`, 
                 runtime: runtime(process.uptime()), 
-                domain: req.hostname
+                domain: req.hostname,
+                baseUrl
                 }
             });
         } catch (error) {

@@ -817,6 +817,10 @@ app.post('/monitor/targets', requireRole('owner'), async (req, res) => {
 app.get('/status.json', async (req, res) => {
     try {
         const state = await monitor.loadState()
+        const targets = await monitor.loadTargets().catch(() => [])
+        const monitorBaseUrl = resolveMonitorBaseUrl()
+        const publicBaseUrl = normalizeBaseUrl(process.env.PUBLIC_BASE_URL, 'https') || getRequestBaseUrl(req) || monitorBaseUrl
+        const services = normalizeStatusServices(state.services || {}, targets, { monitorBaseUrl, publicBaseUrl })
         const incidents = await monitor.listIncidents({ limit: 12 })
         const b = await query(
           `SELECT id, scope, role, type, title, body, href, created_at
@@ -839,7 +843,7 @@ app.get('/status.json', async (req, res) => {
         return res.json({
             status: true,
             result: {
-                services: state.services || {},
+                services,
                 incidents,
                 broadcasts,
                 uptime: process.uptime(),
@@ -1226,6 +1230,136 @@ const apiPrefixes = [
 
 function isApiPath(reqPath) {
   return apiPrefixes.some((prefix) => reqPath.startsWith(prefix));
+}
+
+function isHttpUrl(value) {
+    return /^https?:\/\//i.test(String(value || '').trim())
+}
+
+function normalizeBaseUrl(value, fallbackProtocol = 'https') {
+    const raw = String(value || '').trim()
+    if (!raw) return ''
+
+    const candidate = isHttpUrl(raw) ? raw : `${fallbackProtocol}://${raw}`
+    try {
+        const u = new URL(candidate)
+        if (u.protocol !== 'http:' && u.protocol !== 'https:') return ''
+        u.pathname = ''
+        u.search = ''
+        u.hash = ''
+        return u.toString().replace(/\/$/, '')
+    } catch {
+        return ''
+    }
+}
+
+function getRequestBaseUrl(req) {
+    if (!req || !req.headers) return ''
+
+    const origin = normalizeBaseUrl(req.headers.origin, 'https')
+    if (origin) return origin
+
+    const referer = String(req.headers.referer || '').trim()
+    if (referer) {
+        try {
+            const u = new URL(referer)
+            const fromReferer = normalizeBaseUrl(`${u.protocol}//${u.host}`, 'https')
+            if (fromReferer) return fromReferer
+        } catch {
+            // ignore invalid referer
+        }
+    }
+
+    const xfProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim()
+    const xfHost = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim()
+    const host = xfHost || String(req.headers.host || '').trim()
+    if (!host) return ''
+
+    const hostOnly = host.replace(/:\d+$/, '')
+    const isLocalHost = /^(localhost|127\.0\.0\.1|::1|\[::1\])$/i.test(hostOnly)
+
+    let proto = String(xfProto || req.protocol || '').toLowerCase()
+    if (proto !== 'http' && proto !== 'https') proto = ''
+    if (!proto) proto = isLocalHost ? 'http' : 'https'
+    if (!xfProto && proto === 'http' && !isLocalHost) proto = 'https'
+
+    return normalizeBaseUrl(`${proto}://${host}`, isLocalHost ? 'http' : 'https')
+}
+
+function resolveMonitorBaseUrl() {
+    return (
+        normalizeBaseUrl(process.env.MONITOR_BASE_URL, 'https')
+        || normalizeBaseUrl(process.env.PUBLIC_BASE_URL, 'https')
+        || `http://127.0.0.1:${PORT}`
+    )
+}
+
+function buildMonitorTargetUrl(baseUrl, target) {
+    const t = String(target || '').trim()
+    if (!t) return ''
+    if (isHttpUrl(t)) return t
+    if (!baseUrl) return t.startsWith('/') ? t : `/${t}`
+    return t.startsWith('/') ? `${baseUrl}${t}` : `${baseUrl}/${t}`
+}
+
+function normalizeStatusServices(services, targets, opts = {}) {
+    const src = services && typeof services === 'object' ? services : {}
+    const list = Array.isArray(targets) ? targets : []
+    const monitorBaseUrl = String(opts.monitorBaseUrl || '').trim()
+    const publicBaseUrl = String(opts.publicBaseUrl || '').trim()
+    const out = {}
+
+    for (const target of list) {
+        const t = String(target || '').trim()
+        if (!t) continue
+
+        const expected = buildMonitorTargetUrl(monitorBaseUrl, t)
+        const lookup = [expected, t]
+
+        if (!isHttpUrl(t)) {
+            const pathTarget = t.startsWith('/') ? t : `/${t}`
+            lookup.push(`http://127.0.0.1:${PORT}${pathTarget}`)
+            lookup.push(`http://localhost:${PORT}${pathTarget}`)
+            lookup.push(`https://127.0.0.1:${PORT}${pathTarget}`)
+            lookup.push(`https://localhost:${PORT}${pathTarget}`)
+        }
+
+        let picked = null
+        for (const key of lookup) {
+            if (Object.prototype.hasOwnProperty.call(src, key)) {
+                picked = src[key]
+                break
+            }
+        }
+        if (!picked) continue
+
+        const displayKey = isHttpUrl(t)
+            ? t
+            : buildMonitorTargetUrl(publicBaseUrl || monitorBaseUrl, t)
+
+        out[displayKey] = picked
+    }
+
+    if (Object.keys(out).length) return out
+
+    const fallback = {}
+    for (const [key, value] of Object.entries(src)) {
+        let nextKey = String(key)
+        if (publicBaseUrl && /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//i.test(nextKey)) {
+            try {
+                const u = new URL(nextKey)
+                const p = new URL(publicBaseUrl)
+                p.pathname = u.pathname
+                p.search = u.search
+                p.hash = u.hash
+                nextKey = p.toString()
+            } catch {
+                nextKey = String(key)
+            }
+        }
+        fallback[nextKey] = value
+    }
+    return fallback
 }
 
 // Rate limit only API routes by default.
@@ -1745,7 +1879,7 @@ if (require.main === module) {
     server.listen(PORT, async () => {
         console.log(chalk.bgHex('#90EE90').hex('#333').bold(` Server is running on port ${PORT} `));
 
-        const baseUrl = process.env.MONITOR_BASE_URL || `http://127.0.0.1:${PORT}`
+        const baseUrl = resolveMonitorBaseUrl()
         await monitor
             .startMonitor({
                 baseUrl,
