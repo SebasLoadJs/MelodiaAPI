@@ -27,7 +27,7 @@ async function PlayStore(search) {
                 })
             })
             
-            if (hasil.length === 0) return resolve({ mess: 'Tidak ada hasil yang ditemukan' })
+            if (hasil.length === 0) return resolve({ mess: 'No se encontraron resultados' })
             
             resolve(hasil.slice(0, Math.max(3, Math.min(5, hasil.length)))) 
         } catch (err) {

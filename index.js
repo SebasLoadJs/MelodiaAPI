@@ -1572,10 +1572,13 @@ app.use(async (req, res, next) => {
         }
     }
 
-    const actorUid = apiKey ? apiKey.userId : (session && session.uid ? String(session.uid) : '')
+    const sessionUid = session && session.uid ? String(session.uid) : ''
+    const actorUid = apiKey ? apiKey.userId : sessionUid
     if (!authDisabled) {
         if (mode === 'required_key') {
-            if (!apiKey) {
+            // Clients without a web session still need a key, but the authenticated
+            // web UI can use the existing session cookie when testing endpoints.
+            if (!apiKey && !sessionUid) {
                 return res.status(401).json({ status: false, code: 401, error: 'API key requerida' })
             }
         } else if (mode === 'required') {

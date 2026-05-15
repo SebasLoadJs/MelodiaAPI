@@ -1,16 +1,51 @@
 const { execFile } = require('child_process');
 
 function ytdlpBin() {
-  // Prefer explicit path, otherwise rely on PATH.
   return String(process.env.YTDLP_BIN || 'yt-dlp');
 }
 
-const DEFAULT_TIMEOUT_MS = Number(process.env.YTDLP_TIMEOUT_MS || 30000);
-const CACHE_TTL_MS = Number(process.env.YTDLP_CACHE_TTL_MS || 120000);
+function getExtraArgs() {
+  const args = String(process.env.YTDLP_EXTRA_ARGS || '').trim().split(/\s+/).filter(Boolean);
+  return args;
+}
 
-// In-memory cache + in-flight dedupe to reduce repeated yt-dlp calls.
-// Key -> { expiresAt, value } where value may be a Promise while in-flight.
+const DEFAULT_TIMEOUT_MS = Number(process.env.YTDLP_TIMEOUT_MS || 60000);
+const CACHE_TTL_MS = Number(process.env.YTDLP_CACHE_TTL_MS || 7200000);
+// Max concurrent yt-dlp processes (configurable via env)
+const MAX_CONCURRENT = Number(process.env.YTDLP_MAX_CONCURRENT || 4);
+
+// In-memory cache
 const _cache = new Map();
+
+// Concurrency semaphore
+let _running = 0;
+const _queue = [];
+
+function _acquireSemaphore() {
+  return new Promise((resolve) => {
+    const tryAcquire = () => {
+      if (_running < MAX_CONCURRENT) {
+        _running++;
+        resolve();
+      } else {
+        _queue.push(tryAcquire);
+      }
+    };
+    tryAcquire();
+  });
+}
+
+function _releaseSemaphore() {
+  _running--;
+  if (_queue.length > 0) {
+    const next = _queue.shift();
+    next();
+  }
+}
+
+function clearCache() {
+  _cache.clear();
+}
 
 function _cacheGet(key) {
   const v = _cache.get(key);
@@ -47,8 +82,12 @@ async function _cached(key, fn, ttlMs = CACHE_TTL_MS) {
 }
 
 function execYtDlp(args, timeoutMs = DEFAULT_TIMEOUT_MS) {
-  return new Promise((resolve, reject) => {
-    execFile(ytdlpBin(), args, { timeout: timeoutMs, maxBuffer: 1024 * 1024 * 16 }, (err, stdout, stderr) => {
+  const extraArgs = getExtraArgs();
+  const allArgs = [...extraArgs, ...args];
+  return new Promise(async (resolve, reject) => {
+    await _acquireSemaphore();
+    execFile(ytdlpBin(), allArgs, { timeout: timeoutMs, maxBuffer: 1024 * 1024 * 16 }, (err, stdout, stderr) => {
+      _releaseSemaphore();
       if (err) {
         return reject(new Error(String(stderr || err.message || 'yt-dlp failed').trim()));
       }
@@ -58,8 +97,13 @@ function execYtDlp(args, timeoutMs = DEFAULT_TIMEOUT_MS) {
 }
 
 function youtubeExtractorArgs() {
-  // Speed/stability: try android+web clients; reduces breakage when one blocks.
-  return ['--extractor-args', 'youtube:player_client=android,web'];
+  return [
+    '--extractor-args', 'youtube:player_client=web,default',
+    '--no-cache-dir',
+    '--no-check-certificates',
+    '--socket-timeout', '30',
+    '--retries', '2'
+  ];
 }
 
 async function getDirectAudioUrl(youtubeUrl) {
@@ -70,8 +114,6 @@ async function getDirectAudioUrl(youtubeUrl) {
     '-f',
     // Prefer smaller m4a first to speed up buffer downloads.
     'bestaudio[ext=m4a][abr<=64]/bestaudio[ext=m4a]/bestaudio/best',
-    '--js-runtimes',
-    'node',
     '--no-playlist',
     '--no-warnings',
     '--ignore-errors',
@@ -89,8 +131,6 @@ async function getDirectVideoUrl(youtubeUrl) {
     ...youtubeExtractorArgs(),
     '-f',
     'best[ext=mp4][vcodec!=none][acodec!=none]/best[ext=mp4]/best',
-    '--js-runtimes',
-    'node',
     '--no-playlist',
     '--no-warnings',
     '--ignore-errors',

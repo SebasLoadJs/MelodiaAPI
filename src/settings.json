@@ -47,19 +47,19 @@
       "items": [
         {
           "name": "Hot anime",
-          "desc": "Hot anime (animedao)",
+          "desc": "Hot anime",
           "path": "/anime/animedao/hot",
           "status": "ready"
         },
         {
           "name": "Latest anime",
-          "desc": "Latest anime (animedao)",
+          "desc": "Latest anime",
           "path": "/anime/animedao/latest",
           "status": "ready"
         },
         {
           "name": "Search anime",
-          "desc": "Search anime (animedao)",
+          "desc": "Search anime",
           "path": "/anime/animedao/search?query=",
           "status": "ready",
           "params": {

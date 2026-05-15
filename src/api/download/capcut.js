@@ -16,7 +16,7 @@ async function capcutdl(url) {
         const authorName = $('span.lv-avatar-image img').attr('alt');
 
         if (!videoSrc || !posterSrc || !title || !date || !uses || !likes || !authorAvatar || !authorName) {
-            throw new Error('Beberapa elemen penting tidak ditemukan di halaman.');
+            throw new Error('No se encontraron elementos importantes en la página.');
         }
 
         return {            

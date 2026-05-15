@@ -23,7 +23,7 @@ module.exports = function(app) {
     return new Groq({ apiKey: key })
   }
 
-async function groq(teks, prompt = `sekarang kamu adalah ai yang siap membantu & menjawab pertanyaan dan selalu gunakan bahasa Indonesia saat menjawab`) {
+async function groq(teks, prompt = `Ahora eres una IA lista para ayudar y responder preguntas. Responde en español.`) {
 try {
   const client = groqClient()
   const chatCompletion = await client.chat.completions.create({
@@ -39,7 +39,7 @@ try {
     : null;
 
   if (!content) {
-    throw new Error('Provider tidak mengembalikan jawaban.');
+    throw new Error('El proveedor no devolvió respuesta.');
   }
 
   return content;

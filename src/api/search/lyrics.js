@@ -49,7 +49,7 @@ module.exports = function (app) {
 				// Keep compatibility: 200 with a friendly message.
 				return res.status(200).json({
 					status: true,
-					result: 'Lagu tidak ditemukan, coba lagu lain.'
+					result: 'Letra no encontrada, intenta con otra canción.'
 				})
 			}
 

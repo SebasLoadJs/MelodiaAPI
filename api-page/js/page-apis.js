@@ -57,6 +57,46 @@
     return out;
   }
 
+  function isApiKeyParam(name) {
+    const key = String(name || '').trim().toLowerCase();
+    return key === 'apikey' || key === 'api_key' || key === 'api-key' || key === 'x-api-key';
+  }
+
+  function splitApiPath(apiPath) {
+    const raw = String(apiPath || '');
+    const idx = raw.indexOf('?');
+    if (idx < 0) return { path: raw, search: '' };
+    return {
+      path: raw.slice(0, idx),
+      search: raw.slice(idx + 1)
+    };
+  }
+
+  function getVisibleParams(apiPath) {
+    const parts = splitApiPath(apiPath);
+    const params = new URLSearchParams(parts.search || '');
+    return Array.from(new Set(Array.from(params.keys()).filter((key) => !isApiKeyParam(key))));
+  }
+
+  function buildApiUrl(apiPath, params) {
+    const parts = splitApiPath(apiPath);
+    const out = new URLSearchParams();
+
+    if (params && typeof params.forEach === 'function') {
+      params.forEach((value, key) => {
+        if (!isApiKeyParam(key)) out.append(key, value);
+      });
+    } else {
+      const original = new URLSearchParams(parts.search || '');
+      original.forEach((value, key) => {
+        if (!isApiKeyParam(key)) out.append(key, value);
+      });
+    }
+
+    const query = out.toString();
+    return `${window.location.origin}${parts.path}${query ? `?${query}` : ''}`;
+  }
+
   function renderHeadersDump(refs, payload) {
     if (!refs || !refs.headers) return;
 
@@ -990,14 +1030,13 @@
       refs.submitBtn.disabled = true;
 
       renderHeadersDump(refs, {
-        request: { method: 'GET', url: `${window.location.origin}${String(apiPath || '').split('?')[0]}`, headers: { accept: 'application/json' } },
+        request: { method: 'GET', url: buildApiUrl(apiPath), headers: { accept: 'application/json' } },
         response: { status: null, headers: {} }
       });
 
-      const hasParams = String(apiPath || '').includes('?');
-      const params = new URLSearchParams(String(apiPath || '').split('?')[1] || '');
+      const visibleParams = getVisibleParams(apiPath);
 
-      if (hasParams && params.toString().length > 0) {
+      if (visibleParams.length > 0) {
         const paramContainer = document.createElement('div');
         paramContainer.className = 'param-container';
 
@@ -1006,8 +1045,7 @@
         formTitle.innerHTML = '<i class="fas fa-sliders-h"></i> Parameters';
         paramContainer.appendChild(formTitle);
 
-        const keys = Array.from(new Set(Array.from(params.keys())));
-        keys.forEach((param) => {
+        visibleParams.forEach((param) => {
           const group = document.createElement('div');
           group.className = 'mb-3 param-group';
 
@@ -1104,7 +1142,7 @@
 
           refs.submitBtn.disabled = true;
           refs.submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Processing...';
-          const url = `${window.location.origin}${String(apiPath).split('?')[0]}?${newParams.toString()}`;
+          const url = buildApiUrl(apiPath, newParams);
           refs.queryInputContainer.style.opacity = '0';
           setTimeout(() => {
             refs.queryInputContainer.innerHTML = '';
@@ -1115,7 +1153,7 @@
           }, 240);
         };
       } else {
-        const baseUrl = `${window.location.origin}${apiPath}`;
+        const baseUrl = buildApiUrl(apiPath);
         handleApiRequest(baseUrl, refs, apiName);
       }
 

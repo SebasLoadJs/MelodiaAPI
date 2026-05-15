@@ -1,26 +1,30 @@
 const axios = require('axios');
-const cheerio = require('cheerio');
 
 async function searchAnime(query) {
-  const url = `https://animedao.lv/?s=${encodeURIComponent(query)}`;
-  const { data } = await axios.get(url, {
+  const { data } = await axios.get('https://api.jikan.moe/v4/anime', {
     timeout: 15000,
-    maxRedirects: 5,
-    validateStatus: (s) => s >= 200 && s < 400,
     headers: {
       'User-Agent':
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
-      Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+      Accept: 'application/json'
+    },
+    params: {
+      q: query,
+      limit: 12
     }
   });
-  const $ = cheerio.load(data);
-  return $('.bixbox .listupd .bs').map((_, el) => ({
-    title: $(el).find('.tt h2').text().trim(),
-    link: $(el).find('a').attr('href'),
-    image: $(el).find('img').attr('src'),
-    status: $(el).find('.status').text().trim(),
-    type: $(el).find('.typez').text().trim()
-  })).get();
+
+  return Array.isArray(data && data.data)
+    ? data.data.map((item) => ({
+        title: item && item.title ? item.title : null,
+        link: item && item.url ? item.url : null,
+        image: item && item.images && item.images.jpg ? (item.images.jpg.large_image_url || item.images.jpg.image_url || null) : null,
+        status: item && item.status ? item.status : null,
+        type: item && item.type ? item.type : null,
+        synopsis: item && item.synopsis ? item.synopsis : null,
+        score: item && typeof item.score === 'number' ? item.score : null
+      }))
+    : [];
 }
 
 module.exports = function(app) {

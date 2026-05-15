@@ -33,7 +33,7 @@ app.get('/tools/ocr', async (req, res) => {
             if (!ok) {
                 return res.status(415).json({
                     status: false,
-                    error: 'Format gambar tidak didukung. Gunakan PNG/JPG/WEBP/BMP/GIF.'
+                    error: 'Formato de imagen no soportado. Use PNG/JPG/WEBP/BMP/GIF.'
                 })
             }
 

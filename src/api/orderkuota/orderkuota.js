@@ -121,7 +121,7 @@ async function checkQRISStatus() {
         const data = result.data;
         let capt = '*Q R I S - M U T A S I*\n\n';
         if (data.length === 0) {
-            capt += 'Tidak ada data mutasi.';
+            capt += 'No hay datos de mutaciones.';
         } else {
             data.forEach(entry => {
                 capt += '```Tanggal:```' + ` ${entry.date}\n`;

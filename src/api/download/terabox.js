@@ -35,7 +35,7 @@ async function terabox(url) {
 
     return { download: `https://api.sylica.eu.org/terabox/v2/?s=${id}` };
   } catch (error) {
-    throw new Error(`Gagal mengambil data: ${error.message}`);
+    throw new Error(`Error al obtener datos: ${error.message}`);
   }
 }
 

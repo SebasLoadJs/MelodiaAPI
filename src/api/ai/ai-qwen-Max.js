@@ -54,7 +54,7 @@ module.exports = function(app) {
         }
 
         try {
-            const systemPrompt = prompt || 'sekarang kamu adalah ai yang siap membantu & menjawab pertanyaan dan selalu gunakan bahasa Indonesia saat menjawab';
+            const systemPrompt = prompt || 'Ahora eres una IA lista para ayudar y responder preguntas. Responde en español.';
             const result = await qwenai(text, systemPrompt);
             res.status(200).json({ status: true, result });
         } catch (error) {

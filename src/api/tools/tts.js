@@ -113,10 +113,10 @@ async function tts(text) {
         voice_name
       };
     } catch (error) {
-      console.error(`Yah, ada yang salah nih pas nyobain untuk model ${modelName}:`, error);
+      console.error(`Error al procesar modelo ${modelName}:`, error);
       return {
         modelName,
-        error: `Waduh, kayaknya ada yang gak beres nih untuk model ${modelName}`
+        error: `Error al procesar modelo ${modelName}`
       };
     }
   });

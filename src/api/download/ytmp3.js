@@ -1,7 +1,10 @@
 const axios = require('axios')
 const fetch = require('node-fetch')
-const { getDirectAudioUrl, getDirectVideoUrl, getInfo } = require('../../lib/ytdlp')
+const fs = require('fs')
+const path = require('path')
+const os = require('os')
 const { spawn } = require('child_process')
+const { getDirectAudioUrl, getDirectVideoUrl, getInfo } = require('../../lib/ytdlp')
 
 function apiError(res, err, opts = {}) {
 	if (typeof sendApiError === 'function') return sendApiError(res, err, opts)
@@ -20,78 +23,82 @@ function isAllowedMediaHost(hostname) {
 	)
 }
 
-async function transcodeToMp3(req, res, directUrl) {
+async function downloadToBuffer(directUrl, timeoutMs = 120000) {
 	let u
 	try {
 		u = new URL(String(directUrl))
 	} catch {
-		return apiError(res, new Error('Bad upstream URL'), { status: 502, upstream: true })
+		throw new Error('Bad upstream URL')
 	}
 
 	if (!isAllowedMediaHost(u.hostname)) {
-		return apiError(res, new Error('Upstream host not allowed'), { status: 502, upstream: true })
+		throw new Error('Upstream host not allowed')
 	}
 
-	// MP3 transcoding is not seekable; ignore Range to avoid broken playback.
-	let upstream
-	try {
-		upstream = await axios({
-			method: 'GET',
-			url: u.toString(),
-			headers: {
-				'User-Agent':
-					'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
-				Accept: '*/*'
-			},
-			responseType: 'stream',
-			timeout: 20000,
-			maxRedirects: 5,
-			validateStatus: (s) => s >= 200 && s < 400
+	const upstream = await axios({
+		method: 'GET',
+		url: u.toString(),
+		headers: {
+			'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+			Accept: '*/*'
+		},
+		responseType: 'arraybuffer',
+		timeout: timeoutMs,
+		maxRedirects: 5,
+		validateStatus: (s) => s >= 200 && s < 400
+	})
+
+	return Buffer.from(upstream.data)
+}
+
+function transcodeBufferToMp3(inputBuffer, timeoutMs = 180000) {
+	return new Promise((resolve, reject) => {
+		const tmpDir = os.tmpdir()
+		const inPath = path.join(tmpDir, `ytmp3_in_${Date.now()}_${Math.random().toString(16).slice(2)}`)
+		const outPath = path.join(tmpDir, `ytmp3_out_${Date.now()}_${Math.random().toString(16).slice(2)}.mp3`)
+
+		fs.writeFile(inPath, inputBuffer, (writeErr) => {
+			if (writeErr) return reject(writeErr)
+
+			const ff = spawn('ffmpeg', [
+				'-hide_banner', '-loglevel', 'error',
+				'-i', inPath,
+				'-vn', '-ac', '2', '-ar', '44100', '-b:a', '128k',
+				'-f', 'mp3', outPath
+			])
+
+			let stderr = ''
+			ff.stderr.on('data', (d) => { stderr += d.toString() })
+
+			const timer = setTimeout(() => {
+				try { ff.kill('SIGKILL') } catch { }
+				try { fs.unlinkSync(inPath) } catch { }
+				reject(new Error('ffmpeg timeout'))
+			}, timeoutMs)
+
+			ff.on('error', (e) => {
+				clearTimeout(timer)
+				try { fs.unlinkSync(inPath) } catch { }
+				reject(e)
+			})
+
+			ff.on('close', (code) => {
+				clearTimeout(timer)
+				try { fs.unlinkSync(inPath) } catch { }
+				if (code !== 0) return reject(new Error(stderr || `ffmpeg exited ${code}`))
+				fs.readFile(outPath, (readErr, data) => {
+					try { fs.unlinkSync(outPath) } catch { }
+					if (readErr) return reject(readErr)
+					resolve(data)
+				})
+			})
 		})
-	} catch (e) {
-		const status = e && e.response ? e.response.status : 502
-		const code = status === 404 ? 404 : 502
-		return apiError(res, e, { status: code, upstream: true, fallback: 'Upstream error' })
-	}
+	})
+}
 
-	res.status(200)
-	res.setHeader('Content-Type', 'audio/mpeg')
-	res.setHeader('Cache-Control', 'no-store')
-
-	const ff = spawn('ffmpeg', [
-		'-hide_banner',
-		'-loglevel',
-		'error',
-		'-i',
-		'pipe:0',
-		'-vn',
-		'-ac',
-		'2',
-		'-ar',
-		'44100',
-		'-b:a',
-		'128k',
-		'-f',
-		'mp3',
-		'pipe:1'
-	])
-
-	const cleanup = () => {
-		try { upstream.data.destroy() } catch { }
-		try { ff.stdin.destroy() } catch { }
-		try { ff.stdout.destroy() } catch { }
-		try { ff.kill('SIGKILL') } catch { }
-		try { res.destroy() } catch { }
-	}
-
-	ff.on('error', cleanup)
-	ff.stdin.on('error', cleanup)
-	ff.stdout.on('error', cleanup)
-	upstream.data.on('error', cleanup)
-	req.on('close', cleanup)
-
-	upstream.data.pipe(ff.stdin)
-	ff.stdout.pipe(res)
+async function transcodeToMp3(req, res, directUrl) {
+	// Si la URL ya es un stream directo, hacer pipe en lugar de buffer+transcode pesado
+	return streamUpstream(req, res, directUrl)
 }
 
 async function streamUpstream(req, res, directUrl) {
