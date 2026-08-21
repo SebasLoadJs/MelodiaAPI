@@ -39,6 +39,34 @@
           "params": {
             "text": "Ingrese una pregunta o texto"
           }
+        },
+        {
+          "name": "OpenAI compatible",
+          "desc": "Chat con proveedor oficial configurado y fallback controlado",
+          "path": "/ai/openai?text=",
+          "status": "ready",
+          "params": { "text": "Ingrese una pregunta o texto" }
+        },
+        {
+          "name": "DeepSeek",
+          "desc": "Chat compatible con DeepSeek",
+          "path": "/ai/deepseek?text=",
+          "status": "ready",
+          "params": { "text": "Ingrese una pregunta o texto" }
+        },
+        {
+          "name": "Qwen Max",
+          "desc": "Chat compatible con Qwen",
+          "path": "/ai/qwen-max?text=",
+          "status": "ready",
+          "params": { "text": "Ingrese una pregunta o texto" }
+        },
+        {
+          "name": "Hydromind",
+          "desc": "Chat Hydromind seleccionando modelo",
+          "path": "/ai/hydromind?text=&model=",
+          "status": "ready",
+          "params": { "text": "Ingrese texto", "model": "Modelo del proveedor" }
         }
       ]
     },
@@ -65,6 +93,33 @@
           "params": {
             "query": "Ingrese una pregunta o texto"
           }
+        },
+        {
+          "name": "Anime ongoing",
+          "desc": "Lista de anime actualmente en emisión",
+          "path": "/anime/ongoing",
+          "status": "ready"
+        },
+        {
+          "name": "Buscar anime Otakudesu",
+          "desc": "Busca series en el catálogo alternativo",
+          "path": "/anime/search?q=",
+          "status": "ready",
+          "params": { "q": "Nombre del anime" }
+        },
+        {
+          "name": "Detalle anime",
+          "desc": "Obtiene ficha y episodios desde una URL permitida",
+          "path": "/anime/detail?url=",
+          "status": "ready",
+          "params": { "url": "URL devuelta por la búsqueda" }
+        },
+        {
+          "name": "Descarga anime",
+          "desc": "Obtiene enlaces de un episodio",
+          "path": "/anime/download?url=",
+          "status": "ready",
+          "params": { "url": "URL de episodio" }
         }
       ]
     },
@@ -90,6 +145,20 @@
             "url": "Pega la URL de YouTube"
           },
           "innerDesc": "Devuelve un link en 'result' para descargar en streaming (raw=1). Tu bot puede usar Content-Length para actualizar una barra de progreso."
+        },
+        {
+          "name": "YouTube formatos",
+          "desc": "Metadatos y enlaces MP3/MP4 mediante yt-dlp",
+          "path": "/download/ytdl?url=",
+          "status": "ready",
+          "params": { "url": "Pega la URL de YouTube" }
+        },
+        {
+          "name": "YouTube formatos V2",
+          "desc": "Contrato alternativo de formatos MP3/MP4",
+          "path": "/download/ytdl-v2?url=",
+          "status": "ready",
+          "params": { "url": "Pega la URL de YouTube" }
         }
       ]
     },
@@ -290,6 +359,13 @@
           "path": "/orderkuota/cekstatus?merchant=&keyorkut=",
           "status": "ready",
           "innerDesc": ""
+        },
+        {
+          "name": "Cek Saldo",
+          "desc": "Consulta saldo de Orderkuota",
+          "path": "/orderkuota/ceksaldo?merchant=&keyorkut=",
+          "status": "ready",
+          "innerDesc": "Requiere credenciales válidas de Orderkuota"
         }
       ]
     },
@@ -389,6 +465,30 @@
           "name": "Sfile Search",
           "desc": "Search url sfile mobi",
           "path": "/search/sfile?q=",
+          "status": "ready"
+        },
+        {
+          "name": "FDroid Search",
+          "desc": "Busca aplicaciones en F-Droid",
+          "path": "/search/fdroid?q=",
+          "status": "ready"
+        },
+        {
+          "name": "Pinterest Search",
+          "desc": "Busca imágenes y videos de Pinterest",
+          "path": "/search/pinterest?q=",
+          "status": "ready"
+        },
+        {
+          "name": "Web Search",
+          "desc": "Búsqueda web con proveedor alternativo",
+          "path": "/search/web?q=",
+          "status": "ready"
+        },
+        {
+          "name": "Google Search",
+          "desc": "Alias compatible de búsqueda web",
+          "path": "/search/google?q=",
           "status": "ready"
         }
       ]
@@ -520,6 +620,13 @@
           "params": {
             "url": "¡Ingrese una URL válida!"
           }
+        },
+        {
+          "name": "Stock Gag",
+          "desc": "Genera una imagen estilo stock con texto",
+          "path": "/tools/stockgag?text=",
+          "status": "ready",
+          "params": { "text": "Texto a renderizar" }
         }
       ]
     },
