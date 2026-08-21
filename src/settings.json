@@ -301,6 +301,15 @@
           }
         },
         {
+          "name": "MediaFire",
+          "desc": "Obtiene un enlace directo y metadatos de MediaFire",
+          "path": "/download/mediafire?url=",
+          "status": "ready",
+          "params": {
+            "url": "Ingrese una URL pública de MediaFire"
+          }
+        },
+        {
           "name": "Videy",
           "desc": "Downloader videy",
           "path": "/download/videy?url=",
@@ -489,6 +498,24 @@
           "name": "Google Search",
           "desc": "Alias compatible de búsqueda web",
           "path": "/search/google?q=",
+          "status": "ready"
+        },
+        {
+          "name": "Wikipedia",
+          "desc": "Busca y resume artículos de Wikipedia en español",
+          "path": "/search/wikipedia?q=",
+          "status": "ready"
+        },
+        {
+          "name": "Pokémon",
+          "desc": "Consulta información y arte oficial de un Pokémon",
+          "path": "/search/pokemon?q=",
+          "status": "ready"
+        },
+        {
+          "name": "Tenor",
+          "desc": "Busca GIFs con la API oficial de Tenor",
+          "path": "/search/tenor?q=",
           "status": "ready"
         }
       ]
