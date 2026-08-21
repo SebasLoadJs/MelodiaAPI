@@ -13,6 +13,7 @@ async function terabox(url) {
   let config = {
     method: 'GET',
     url: `https://api.sylica.eu.org/terabox/?id=${id}`,
+    timeout: 20000,
     headers: {
       'User-Agent': 'Mozilla/5.0 (Android 10; Mobile; rv:131.0) Gecko/131.0 Firefox/131.0',
       'accept-language': 'id-ID',

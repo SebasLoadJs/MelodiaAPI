@@ -12,6 +12,7 @@ async function extractPost(array) {
     let result = [];
     for (const url of array) {
         let request = await axios.get(url, {
+            timeout: 15000,
             headers: {
                 "User-Agent": "Posify/1.0.0",
                 "Referer": "dumpor.io"
@@ -53,18 +54,15 @@ class DumPor {
      * data.stalk("otaku anime Indonesia").then(console.log);
      */
     stalk = async function stalk(username) {
-        return new Promise(async (resolve, reject) => {
-            let request = await axios.get(`https://dumpor.io/v/${username.split(" ").join("_").toLowerCase()}`, {
+            const request = await axios.get(`https://dumpor.io/v/${username.split(" ").join("_").toLowerCase()}`, {
+                timeout: 15000,
                 headers: {
                     "User-Agent": "Posify/1.0.0",
                     "Referer": "dumpor.io"
                 }
-            }).catch(e => e.response);
-
-            if (request.status !== 200) return reject({
-                msg: "Failed to fetch user data!",
-                error: request
             });
+
+            if (request.status !== 200) throw new Error('Failed to fetch user data!')
 
             let $ = cheerio.load(request.data);
             let array = [];
@@ -89,8 +87,7 @@ class DumPor {
             });
 
             result.posts = await extractPost(array);
-            resolve(result);
-        });
+            return result;
     }
 
     /**
@@ -101,18 +98,15 @@ class DumPor {
      * data.search("otaku anime").then(console.log);
      */
     search = async function search(username) {
-        return new Promise(async (resolve, reject) => {
-            let request = await axios.get(`https://dumpor.io/search?query=${encodeURIComponent(username)}`, {
+            const request = await axios.get(`https://dumpor.io/search?query=${encodeURIComponent(username)}`, {
+                timeout: 15000,
                 headers: {
                     "User-Agent": "Posify/1.0.0",
                     "Referer": "dumpor.io"
                 }
-            }).catch(e => e.response);
-
-            if (request.status !== 200) return reject({
-                msg: "Failed to fetch search data!",
-                error: request
             });
+
+            if (request.status !== 200) throw new Error('Failed to fetch search data!')
 
             let $ = cheerio.load(request.data);
             let result = [];
@@ -125,8 +119,7 @@ class DumPor {
                 });
             });
 
-            resolve(result);
-        });
+            return result;
     }
 }
 

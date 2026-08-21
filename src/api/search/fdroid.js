@@ -4,7 +4,7 @@ const cheerio = require('cheerio');
 const fdroid = {
   search: async (query) => {
     try {
-        const response = await axios.get('https://search.f-droid.org/?q=' + encodeURIComponent(String(query || '')) + '&lang=id');
+        const response = await axios.get('https://search.f-droid.org/?q=' + encodeURIComponent(String(query || '')) + '&lang=id', { timeout: 15000 });
         const html = response.data;
         const $ = cheerio.load(html);
         const apps = [];
@@ -32,7 +32,7 @@ const fdroid = {
   },
   detail: async (url) => {
     try {
-        const response = await axios.get(url);
+        const response = await axios.get(url, { timeout: 15000 });
         const html = response.data;
         const $ = cheerio.load(html);
         const appDetails = {};

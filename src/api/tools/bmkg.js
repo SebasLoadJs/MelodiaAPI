@@ -4,7 +4,7 @@ const axios = require('axios');
 
 async function ScrapeBMKG() {
   try {
-    const response = await axios.get('https://data.bmkg.go.id/DataMKG/TEWS/autogempa.json');
+    const response = await axios.get('https://data.bmkg.go.id/DataMKG/TEWS/autogempa.json', { timeout: 15000 });
     const earthquakeData = response.data.Infogempa.gempa;
     return {
       date: earthquakeData.Tanggal,

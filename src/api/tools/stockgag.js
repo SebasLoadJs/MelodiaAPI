@@ -4,7 +4,7 @@ const cheerio = require('cheerio');
 module.exports = function (app) {
   async function scrapeStockData() {
     try {
-      const response = await axios.get('https://growagardenvalues.com/stock/stocks.php');
+      const response = await axios.get('https://growagardenvalues.com/stock/stocks.php', { timeout: 15000 });
       const html = response.data;
       const $ = cheerio.load(html);
 

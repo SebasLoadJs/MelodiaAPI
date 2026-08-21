@@ -2,11 +2,9 @@ const axios = require("axios")
 const cheerio = require("cheerio")
 
 async function PlayStore(search) {
-    return new Promise(async (resolve, reject) => {
-        try {
-            const { data } = await axios.get(`https://play.google.com/store/search?q=${encodeURIComponent(String(search || ''))}&c=apps`)
-            const hasil = []
-            const $ = cheerio.load(data)
+    const { data } = await axios.get(`https://play.google.com/store/search?q=${encodeURIComponent(String(search || ''))}&c=apps`, { timeout: 15000 })
+    const hasil = []
+    const $ = cheerio.load(data)
             
             $('.ULeU3b > .VfPpkd-WsjYwc.VfPpkd-WsjYwc-OWXEXe-INsAgc.KC1dQ.Usd1Ac.AaN0Dd.Y8RQXd > .VfPpkd-aGsRMb > .VfPpkd-EScbFb-JIbuQc.TAQqTe > a').each((i, u) => {
                 const linkk = $(u).attr('href')
@@ -27,14 +25,8 @@ async function PlayStore(search) {
                 })
             })
             
-            if (hasil.length === 0) return resolve({ mess: 'No se encontraron resultados' })
-            
-            resolve(hasil.slice(0, Math.max(3, Math.min(5, hasil.length)))) 
-        } catch (err) {
-            console.error(err)
-            reject(err)
-        }
-    })
+    if (hasil.length === 0) return { mess: 'No se encontraron resultados' }
+    return hasil.slice(0, Math.max(3, Math.min(5, hasil.length)))
 }
 
 module.exports = function (app) {

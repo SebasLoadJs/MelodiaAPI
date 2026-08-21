@@ -3,7 +3,6 @@ const fs = require('fs');
 const crypto = require("crypto");
 const FormData = require('form-data');
 const QRCode = require('qrcode');
-const bodyParser = require('body-parser');
 const { ImageUploadService } = require('node-upload-images')
 
 function convertCRC16(str) {
@@ -39,16 +38,9 @@ function generateExpirationTime() {
 }
 
 async function elxyzFile(buffer) {
-    return new Promise(async (resolve, reject) => {
-        try {
-const service = new ImageUploadService('pixhost.to');
-let { directLink } = await service.uploadFromBinary(buffer, 'skyzo.png');
-            resolve(directLink);
-        } catch (error) {
-            console.error('🚫 Upload Failed:', error);
-            reject(error);
-        }
-    });
+    const service = new ImageUploadService('pixhost.to');
+    const { directLink } = await service.uploadFromBinary(buffer, 'skyzo.png');
+    return directLink;
 }
 
 async function generateQRIS(amount) {
@@ -116,7 +108,7 @@ async function createQRIS(amount, codeqr) {
 async function checkQRISStatus() {
     try {
         const apiUrl = `https://gateway.okeconnect.com/api/mutasi/qris/isi pakai merchant orkut/apikey orkut`;
-        const response = await axios.get(apiUrl);
+        const response = await axios.get(apiUrl, { timeout: 15000 });
         const result = response.data;
         const data = result.data;
         let capt = '*Q R I S - M U T A S I*\n\n';
@@ -166,7 +158,7 @@ app.get('/orderkuota/cekstatus', async (req, res) => {
     }
         try {
         const apiUrl = `https://gateway.okeconnect.com/api/mutasi/qris/${merchant}/${keyorkut}`;
-        const response = await axios.get(apiUrl);
+        const response = await axios.get(apiUrl, { timeout: 15000 });
         const result = await response.data;
                 // Check if data exists and get the latest transaction
         const latestTransaction = result.data && result.data.length > 0 ? result.data[0] : null;
@@ -193,7 +185,7 @@ app.get('/orderkuota/ceksaldo', async (req, res) => {
     }
         try {
         const apiUrl = `https://gateway.okeconnect.com/api/mutasi/qris/${merchant}/${keyorkut}`;
-        const response = await axios.get(apiUrl);
+        const response = await axios.get(apiUrl, { timeout: 15000 });
         const result = await response.data;
                 // Check if data exists and get the latest transaction
         const latestTransaction = result.data && result.data.length > 0 ? result.data[0] : null;

@@ -2,7 +2,7 @@ const axios = require("axios")
 const cheerio = require("cheerio")
  
 async function npmstalk(packageName) {
-  let stalk = await axios.get("https://registry.npmjs.org/"+packageName)
+  let stalk = await axios.get("https://registry.npmjs.org/"+encodeURIComponent(packageName), { timeout: 15000 })
   let versions = stalk.data.versions
   let allver = Object.keys(versions)
   let verLatest = allver[allver.length-1]

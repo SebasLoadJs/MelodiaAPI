@@ -16,7 +16,7 @@ module.exports = function(app) {
 
             // Using ip-api to gather rich geolocation details
             const apiUrl = `http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,message,country,countryCode,region,regionName,city,zip,lat,lon,timezone,isp,org,as,query`;
-            const reqData = await axios.get(apiUrl);
+            const reqData = await axios.get(apiUrl, { timeout: 12000 });
 
             if (reqData.data.status !== 'success') {
                 return res.status(404).json({
