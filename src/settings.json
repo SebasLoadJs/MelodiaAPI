@@ -638,6 +638,18 @@
           "desc": "Cek Status Api",
           "path": "/api/status",
           "status": "ready"
+        },
+        {
+          "name": "API Categories",
+          "desc": "Lista categorías y cantidad de endpoints",
+          "path": "/api/categories",
+          "status": "ready"
+        },
+        {
+          "name": "API Catalog",
+          "desc": "Catálogo estructurado; acepta category opcional",
+          "path": "/api/catalog",
+          "status": "ready"
         }
       ]
     }
