@@ -1,30 +1,15 @@
-const axios = require('axios');
-const FormData = require('form-data');
-module.exports = function(app) {
-    async function hydromind(content, model) {
-        const form = new FormData();
-        form.append('content', content);
-        form.append('model', model);
-        const { data } = await axios.post('https://mind.hydrooo.web.id/v1/chat/', form, {
-            headers: {
-                ...form.getHeaders(),
-            }
-        })
-        return data;
+'use strict'
+const { createAiProvider } = require('../../lib/aiProvider')
+module.exports = function (app) {
+  app.get('/ai/hydromind', async (req, res) => {
+    const text = String(req.query.text || '').trim()
+    if (!text) return res.status(400).json({ status: false, code: 400, error: 'Parametro "text" es requerido.' })
+    try {
+      const result = await createAiProvider().chat({ provider: 'auto', text, model: req.query.model })
+      return res.status(200).json({ status: true, result: result.text, provider: result.provider, model: result.model })
+    } catch (error) {
+      const code = Number(error.statusCode) || 502
+      return res.status(code).json({ status: false, code, error: error.message, reason: error.code })
     }
-    app.get('/ai/hydromind', async (req, res) => {
-        try {
-            const { text, model } = req.query;
-            if (!text || !model) {
-                return res.status(400).json({ status: false, error: 'Text and Model is required' });
-            }
-            const { result } = await hydromind(text, model);
-            res.status(200).json({
-                status: true,
-                result
-            });
-        } catch (error) {
-            res.status(500).json({ status: false, error: error.message });
-        }
-    });
+  })
 }

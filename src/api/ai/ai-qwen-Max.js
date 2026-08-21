@@ -1,68 +1,15 @@
-const axios = require('axios');
-const { v4: uuidv4 } = require('uuid');
-
-async function qwenai(message, prompt, chatType = "t2t") {
-    const model = 'qwen-max-latest';
-
-    const messages = [
-        { role: 'system', content: prompt },
-        { role: 'user', content: message }
-    ];
-
+'use strict'
+const { createAiProvider } = require('../../lib/aiProvider')
+module.exports = function (app) {
+  app.get('/ai/qwen-max', async (req, res) => {
+    const text = String(req.query.text || '').trim()
+    if (!text) return res.status(400).json({ status: false, code: 400, error: 'Parametro "text" es requerido.' })
     try {
-        const qwenToken = process.env.QWEN_TOKEN || process.env.QWEN_BEARER || '';
-        if (!qwenToken) {
-            throw new Error('Qwen token no configurado. Define QWEN_TOKEN en el servidor.');
-        }
-
-        const { data } = await axios.post('https://chat.qwen.ai/api/chat/completions', {
-            stream: false,
-            chat_type: chatType,
-            model: model,
-            messages: messages,
-            session_id: uuidv4(),
-            chat_id: uuidv4(),
-            id: uuidv4()
-        }, {
-            headers: {
-                accept: '*/*',
-                'content-type': 'application/json',
-                authorization: `Bearer ${qwenToken}`,
-                origin: 'https://chat.qwen.ai',
-                referer: 'https://chat.qwen.ai/',
-                'user-agent': 'Mozilla/5.0',
-                'x-request-id': uuidv4()
-            }
-        });
-
-        return data.choices[0].message.content;
+      const result = await createAiProvider().chat({ provider: 'qwen', text, system: req.query.prompt || 'Responde en español, claro y conciso.', model: req.query.model })
+      return res.status(200).json({ status: true, result: result.text, provider: result.provider, model: result.model })
     } catch (error) {
-        console.error('QwenAI Error:', error.message);
-        throw new Error('QwenAI Error: ' + error.message);
+      const code = Number(error.statusCode) || 502
+      return res.status(code).json({ status: false, code, error: error.message, reason: error.code })
     }
+  })
 }
-
-module.exports = function(app) {
-    app.get('/ai/qwen-max', async (req, res) => {
-        const { text, prompt } = req.query;
-
-        if (!text) {
-            return res.status(400).json({
-                status: false,
-                error: 'Parameter "text" wajib diisi'
-            });
-        }
-
-        try {
-            const systemPrompt = prompt || 'Ahora eres una IA lista para ayudar y responder preguntas. Responde en español.';
-            const result = await qwenai(text, systemPrompt);
-            res.status(200).json({ status: true, result });
-        } catch (error) {
-            res.status(502).json({
-                status: false,
-                code: 502,
-                error: error.message
-            });
-        }
-    });
-};
