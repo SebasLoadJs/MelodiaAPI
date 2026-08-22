@@ -1,0 +1,15 @@
+'use strict'
+
+const { searchBooru } = require('../../lib/booruProvider')
+
+module.exports = function (app) {
+  app.get('/search/booru', async (req, res) => {
+    try {
+      const result = await searchBooru(String(req.query.q || '').trim(), { adult: String(req.query.adult || '') === '1' })
+      if (!result.length) return res.status(404).json({ status: false, code: 404, error: 'No se encontraron imágenes.' })
+      return res.json({ status: true, result })
+    } catch (error) {
+      return res.status(502).json({ status: false, code: 502, error: error.message || 'No se pudo buscar imágenes.' })
+    }
+  })
+}

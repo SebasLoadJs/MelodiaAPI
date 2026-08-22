@@ -280,6 +280,12 @@
           }
         },
         {
+          "name": "XVideos",
+          "desc": "Descarga videos de XVideos",
+          "path": "/download/xvideos?url=",
+          "status": "ready"
+        },
+        {
           "name": "9xbuddy",
           "desc": "All in downloader",
           "path": "/download/9xbuddy?url=",
@@ -356,6 +362,18 @@
     {
       "name": "Image Creator",
       "items": [
+        {
+          "name": "Quote",
+          "desc": "Crea una imagen con una frase",
+          "path": "/imagecreator/quote",
+          "status": "ready"
+        },
+        {
+          "name": "Brat animado",
+          "desc": "Crea una animación con texto",
+          "path": "/imagecreator/brat-animated?text=",
+          "status": "ready"
+        },
         {
           "name": "Sertifikat tolol",
           "desc": "Sertifikat Tolol",
@@ -489,6 +507,12 @@
           "status": "ready"
         },
         {
+          "name": "XVideos Search",
+          "desc": "Busca videos en XVideos",
+          "path": "/search/xvideos?q=",
+          "status": "ready"
+        },
+        {
           "name": "Lyrics Search",
           "desc": "Search lyrics music",
           "path": "/search/lyrics?q=",
@@ -541,6 +565,12 @@
           "desc": "Busca GIF animados",
           "path": "/search/tenor?q=",
           "status": "ready"
+        },
+        {
+          "name": "Booru",
+          "desc": "Busca imágenes por etiquetas",
+          "path": "/search/booru?q=",
+          "status": "ready"
         }
       ]
     },
@@ -582,6 +612,30 @@
     {
       "name": "Tools",
       "items": [
+        {
+          "name": "GitHub",
+          "desc": "Busca repositorios de GitHub",
+          "path": "/tools/github?q=",
+          "status": "ready"
+        },
+        {
+          "name": "NPM",
+          "desc": "Busca paquetes de NPM",
+          "path": "/tools/npm-package?q=",
+          "status": "ready"
+        },
+        {
+          "name": "Subir archivo",
+          "desc": "Sube archivos y devuelve un enlace",
+          "path": "/tools/upload",
+          "status": "ready"
+        },
+        {
+          "name": "Reconocer música",
+          "desc": "Identifica canciones desde un audio",
+          "path": "/tools/whatmusic",
+          "status": "ready"
+        },
         {
           "name": "IP Tracker",
           "desc": "Geolocalizacion de IPs e ISPs",
