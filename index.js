@@ -1713,6 +1713,14 @@ app.use((req, res, next) => {
         if (!req.query.query) return missingParam(res, 'query')
         return next()
     }
+    if (p === '/anime/reaction') {
+        if (!req.query.type) return missingParam(res, 'type')
+        return next()
+    }
+    if (p === '/anime/manga') {
+        if (!req.query.q) return missingParam(res, 'q')
+        return next()
+    }
     if (p.startsWith('/nontonanime/')) {
         if (p === '/nontonanime/search' && !req.query.q) return missingParam(res, 'q')
         if (p === '/nontonanime/download' && !req.query.url) return missingParam(res, 'url')

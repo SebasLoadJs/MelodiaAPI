@@ -52,4 +52,13 @@ function normalizeTenor(data) {
   })).filter(item => item.mp4 || item.gif)
 }
 
-module.exports = { normalizeMediafireUrl, parseMediafirePage, normalizeWikipedia, normalizePokemon, normalizeTenor }
+function normalizeGifResults(items) {
+  return (Array.isArray(items) ? items : []).map((item, index) => ({
+    id: String(item.id || index),
+    title: String(item.title || item.name || item.content_description || ''),
+    mp4: item.mp4 || item.media?.mp4 || item.media_formats?.mp4?.url || null,
+    gif: item.gif || item.url || item.media?.gif || item.media_formats?.gif?.url || null
+  })).filter(item => item.mp4 || item.gif)
+}
+
+module.exports = { normalizeMediafireUrl, parseMediafirePage, normalizeWikipedia, normalizePokemon, normalizeTenor, normalizeGifResults }

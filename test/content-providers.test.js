@@ -7,7 +7,8 @@ const {
   parseMediafirePage,
   normalizeWikipedia,
   normalizePokemon,
-  normalizeTenor
+  normalizeTenor,
+  normalizeGifResults
 } = require('../src/lib/contentProviders')
 
 test('MediaFire only accepts public HTTPS links and extracts download metadata', () => {
@@ -20,6 +21,12 @@ test('MediaFire only accepts public HTTPS links and extracts download metadata',
     link: 'https://download1.mediafire.com/a/demo.zip'
   })
   assert.throws(() => parseMediafirePage('<a id="downloadButton" href="https://evilmediafire.com/payload">Download</a>'), /no entregó/)
+})
+
+test('generic GIF results normalize the current upstream format', () => {
+  assert.deepEqual(normalizeGifResults([{ id: 'a', title: 'saludo', mp4: 'https://cdn/a.mp4', gif: 'https://cdn/a.gif' }]), [
+    { id: 'a', title: 'saludo', mp4: 'https://cdn/a.mp4', gif: 'https://cdn/a.gif' }
+  ])
 })
 
 test('Wikipedia response is reduced to the stable bot contract', () => {

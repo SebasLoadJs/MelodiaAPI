@@ -87,12 +87,36 @@
         },
         {
           "name": "Search anime",
-          "desc": "Search anime",
+          "desc": "Busca información de anime",
           "path": "/anime/animedao/search?query=",
           "status": "ready",
           "params": {
             "query": "Ingrese una pregunta o texto"
           }
+        },
+        {
+          "name": "Reacciones anime",
+          "desc": "Busca reacciones de anime",
+          "path": "/anime/reaction?type=",
+          "status": "ready"
+        },
+        {
+          "name": "Manga",
+          "desc": "Busca información de manga",
+          "path": "/anime/manga?q=",
+          "status": "ready"
+        },
+        {
+          "name": "Waifu",
+          "desc": "Muestra una imagen de waifu",
+          "path": "/anime/waifu",
+          "status": "ready"
+        },
+        {
+          "name": "Pareja anime",
+          "desc": "Muestra imágenes para parejas",
+          "path": "/anime/couple",
+          "status": "ready"
         },
         {
           "name": "Anime ongoing",
@@ -302,7 +326,7 @@
         },
         {
           "name": "MediaFire",
-          "desc": "Obtiene un enlace directo y metadatos de MediaFire",
+          "desc": "Descarga archivos de MediaFire",
           "path": "/download/mediafire?url=",
           "status": "ready",
           "params": {
@@ -502,19 +526,19 @@
         },
         {
           "name": "Wikipedia",
-          "desc": "Busca y resume artículos de Wikipedia en español",
+          "desc": "Busca información en Wikipedia",
           "path": "/search/wikipedia?q=",
           "status": "ready"
         },
         {
           "name": "Pokémon",
-          "desc": "Consulta información y arte oficial de un Pokémon",
+          "desc": "Consulta información de Pokémon",
           "path": "/search/pokemon?q=",
           "status": "ready"
         },
         {
-          "name": "Tenor",
-          "desc": "Busca GIFs con la API oficial de Tenor",
+          "name": "GIF Search",
+          "desc": "Busca GIF animados",
           "path": "/search/tenor?q=",
           "status": "ready"
         }
