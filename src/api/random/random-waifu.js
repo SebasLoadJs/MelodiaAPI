@@ -1,8 +1,12 @@
 module.exports = function(app) {
     async function anim() {
+        // waifu.pics cerró y nekos.best bloquea node desde este VPS (Cloudflare TLS).
+        // safebooru responde sin problemas.
         try {
-            const data = await fetchJson(`https://api.waifu.pics/sfw/waifu`)
-            const response = await getBuffer(data.url)
+            const data = await fetchJson(`https://safebooru.org/index.php?page=dapi&s=post&q=index&json=1&limit=50&tags=1girl+solo`)
+            if (!Array.isArray(data) || !data.length) throw new Error('safebooru sin resultados')
+            const p = data[Math.floor(Math.random() * data.length)]
+            const response = await getBuffer(`https://safebooru.org/images/${p.directory}/${p.image}`)
             return response
         } catch (error) {
             throw error;

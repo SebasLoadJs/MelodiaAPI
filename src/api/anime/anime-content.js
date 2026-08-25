@@ -1,7 +1,7 @@
 'use strict'
 
 const axios = require('axios')
-const { searchGifs } = require('../../lib/gifSearchProvider')
+const { searchReactionGifs } = require('../../lib/reactionGifProvider')
 const { searchManga } = require('../../lib/mangaSearchProvider')
 
 module.exports = function (app) {
@@ -9,7 +9,7 @@ module.exports = function (app) {
     const type = String(req.query.type || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '')
     if (!type) return res.status(400).json({ status: false, code: 400, error: 'La reacción es requerida.' })
     try {
-      const items = await searchGifs(`anime ${type}`, { limit: 20 })
+      const items = await searchReactionGifs(type)
       if (!items.length) return res.status(404).json({ status: false, code: 404, error: 'No se encontraron reacciones.' })
       return res.json({ status: true, result: items })
     } catch (error) {

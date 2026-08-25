@@ -1,34 +1,28 @@
 const cheerio = require("cheerio")
 const axios = require("axios")
 const { getDirectUrl, getInfo } = require('../../lib/ytdlp');
+const { fetchTikwm } = require('../../lib/tiktokProvider');
 
 async function tiktok(query) {
-  return new Promise(async (resolve, reject) => {
-    try {
-      const encodedParams = new URLSearchParams();
-      encodedParams.set("url", query);
-      encodedParams.set("hd", "1");
+  const encodedParams = new URLSearchParams();
+  encodedParams.set("url", query);
+  encodedParams.set("hd", "1");
 
-      const response = await axios({
-        method: "POST",
-        url: "https://tikwm.com/api/",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-          Cookie: "current_language=en",
-          "User-Agent":
-          "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Mobile Safari/537.36",
-        },
-        data: encodedParams,
-        timeout: 20000,
-        maxContentLength: 1024 * 1024 * 8,
-        validateStatus: (s) => s >= 200 && s < 400
-      });
-      const videos = response.data;
-      resolve(videos);
-    } catch (error) {
-      reject(error);
-    }
+  const response = await axios({
+    method: "POST",
+    url: "https://tikwm.com/api/",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+      Cookie: "current_language=en",
+      "User-Agent":
+      "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Mobile Safari/537.36",
+    },
+    data: encodedParams,
+    timeout: 20000,
+    maxContentLength: 1024 * 1024 * 8,
+    validateStatus: (s) => s >= 200 && s < 400
   });
+  return response.data;
 }
 
 const headers = {
@@ -92,21 +86,12 @@ app.get('/download/tiktok', async (req, res) => {
                return res.status(400).json({ status: false, code: 400, error: 'Parametro "url" es requerido.' })
              }
 
-             // Prefer yt-dlp (more stable), fallback to ttsave.app scraping.
+             // Tikwm returns files that are downloadable outside TikTok's signed session.
              try {
-               const info = await getInfo(url);
-               const directVideo = await getDirectUrl(url, 'best[acodec!=none][vcodec!=none]/best');
-               let directAudio = null
-               try { directAudio = await getDirectUrl(url, 'bestaudio/best') } catch { directAudio = null }
+               const result = await fetchTikwm(url)
                return res.status(200).json({
                  status: true,
-                 result: {
-                   title: info.title || null,
-                   thumbnail: info.thumbnail || null,
-                   video: directVideo,
-                   audio: directAudio,
-                   extractor: info.extractor || info.ie_key || 'yt-dlp'
-                 }
+                 result
                })
              } catch {
                const results = await tiktokdl.fetchData(url);

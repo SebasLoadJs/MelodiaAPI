@@ -1,0 +1,29 @@
+services:
+  melodiaapi:
+    build: .
+    image: melodiaapi:latest
+    container_name: melodiaapi
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 60s
+    # network_mode host: el puerto 4000 queda en localhost para nginx Y
+    # DATABASE_URL=...@127.0.0.1:5432 alcanza el Postgres del host sin cambios.
+    network_mode: host
+    env_file:
+      - .env
+    environment:
+      PORT: "4000"
+      YTDLP_BIN: /usr/local/bin/yt-dlp
+      YTDLP_EXTRA_ARGS: --force-ipv6
+    volumes:
+      # Estado persistente (auth_secret.txt) y el .env viven en el host.
+      - ./data:/home/MelodiaAPI/data
+      - ./.env:/home/MelodiaAPI/.env:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - "node -e \"fetch('http://127.0.0.1:4000/livez').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

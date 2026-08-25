@@ -1,7 +1,8 @@
 const axios = require('axios')
-const fetch = require('node-fetch')
+const fetch = require('../../lib/safeFetch')
 const fs = require('fs')
 const path = require('path')
+const { pipeline } = require('stream')
 const yts = require('yt-search')
 const { buildSelfApiUrl } = require('../../lib/apiUrlAuth')
 const { setAttachmentHeaders } = require('../../lib/downloadResponse')
@@ -45,13 +46,49 @@ function fetchJsonWithTimeout(url, options = {}, timeoutMs = 15000) {
 }
 
 function isSpotifyUrl(input) {
-  const s = String(input || '')
-  return /^https?:\/\//i.test(s) && /spotify\.com\//i.test(s)
+  try {
+    const parsed = new URL(String(input || ''))
+    const host = parsed.hostname.toLowerCase()
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      (host === 'spotify.com' || host.endsWith('.spotify.com'))
+  } catch {
+    return false
+  }
 }
 
 function isAllowedSpotifyPreviewHost(hostname) {
   const host = String(hostname || '').toLowerCase()
   return host === 'p.scdn.co' || host.endsWith('.scdn.co')
+}
+
+function validateSpotifyPreviewRedirect(options) {
+  let protocol = String((options && options.protocol) || '').toLowerCase()
+  let hostname = String((options && options.hostname) || '').toLowerCase()
+  if (options && options.href) {
+    const redirect = new URL(String(options.href))
+    protocol = redirect.protocol.toLowerCase()
+    hostname = redirect.hostname.toLowerCase()
+    if (redirect.username || redirect.password) throw new Error('Preview redirect no permitido')
+  }
+  if ((protocol !== 'http:' && protocol !== 'https:') || !isAllowedSpotifyPreviewHost(hostname)) {
+    throw new Error('Preview redirect no permitido')
+  }
+}
+
+function pipeResponse(req, res, stream) {
+  return new Promise((resolve) => {
+    const onAbort = () => {
+      try { stream.destroy(new Error('Client aborted request')) } catch { }
+    }
+    req.once('aborted', onAbort)
+    pipeline(stream, res, (error) => {
+      req.removeListener('aborted', onAbort)
+      if (error && !res.destroyed) {
+        try { res.destroy(error) } catch { }
+      }
+      resolve()
+    })
+  })
 }
 
 async function spotifyOembed(spotifyUrl) {
@@ -212,8 +249,12 @@ async function streamSpotifyPreview(req, res, previewUrl, fallbackTitle) {
         Accept: '*/*'
       },
       responseType: 'stream',
+      maxContentLength: -1,
+      maxBodyLength: -1,
       timeout: 20000,
+      signal: req.abortSignal,
       maxRedirects: 5,
+      beforeRedirect: validateSpotifyPreviewRedirect,
       validateStatus: (status) => status >= 200 && status < 400
     })
   } catch (error) {
@@ -239,14 +280,7 @@ async function streamSpotifyPreview(req, res, previewUrl, fallbackTitle) {
 
   res.status(upstream.status || 200)
 
-  upstream.data.on('error', () => {
-    try { res.destroy() } catch { }
-  })
-  req.on('close', () => {
-    try { upstream.data.destroy() } catch { }
-  })
-
-  return upstream.data.pipe(res)
+  return await pipeResponse(req, res, upstream.data)
 }
 
 function contentTypeForAudioExtension(ext) {
@@ -275,7 +309,7 @@ app.get('/download/spotify-direct', async (req, res) => {
               return res.status(400).json({ status: false, code: 400, error: 'Solo se soportan tracks de Spotify para audio directo.' })
             }
 
-            const download = await downloadSpotifyTrack(url, { format: 'mp3' })
+            const download = await downloadSpotifyTrack(url, { format: 'mp3', signal: req.abortSignal })
             const stat = fs.statSync(download.filePath)
             const contentType = contentTypeForAudioExtension(download.format)
 
@@ -290,16 +324,17 @@ app.get('/download/spotify-direct', async (req, res) => {
             })
 
             const stream = fs.createReadStream(download.filePath)
-            stream.on('error', () => {
-              try { res.destroy() } catch { }
-            })
-            req.on('close', () => {
-              try { stream.destroy() } catch { }
-            })
-
-            return stream.pipe(res)
+            return await pipeResponse(req, res, stream)
         } catch (error) {
-            return res.status(502).json({ status: false, code: 502, error: error.message })
+            if (res.headersSent || res.destroyed || res.writableEnded) {
+              try { res.destroy() } catch {}
+              return
+            }
+            const status = error && error.statusCode === 503 ? 503 : 502
+            if (status === 503 && error.retryAfterMs) {
+              res.setHeader('Retry-After', String(Math.max(1, Math.ceil(error.retryAfterMs / 1000))))
+            }
+            return res.status(status).json({ status: false, code: status, error: error.message })
         }
 });
 

@@ -1,10 +1,10 @@
-const fetch = require("node-fetch")
+const fetch = require("../../lib/safeFetch")
 const cheerio = require("cheerio")
 const { getDirectUrl, getInfo } = require('../../lib/ytdlp');
 
-function xnxxdl(URL) {
+function xnxxdl(URL, signal) {
 	return new Promise((resolve, reject) => {
-		fetch(`${URL}`, {method: 'get'})
+		fetch(`${URL}`, {method: 'get', signal})
 		.then(res => res.text())
 		.then(res => {
 			let $ = cheerio.load(res, {
@@ -49,7 +49,7 @@ function xnxxdl(URL) {
 function xnxxsearch(query) {
 	return new Promise((resolve, reject) => {
 		const baseurl = 'https://www.xnxx.com'
-		fetch(`${baseurl}/search/${query}/${Math.floor(Math.random() * 3) + 1}`, {method: 'get'})
+		fetch(`${baseurl}/search/${encodeURIComponent(String(query || ''))}/${Math.floor(Math.random() * 3) + 1}`, {method: 'get'})
 		.then(ress => ress.text())
 		.then(ress1 => {
 			let $ = cheerio.load(ress1, {
@@ -120,14 +120,14 @@ app.get('/download/xnxx', async (req, res) => {
               return res.status(400).json({ status: false, code: 400, error: 'URL invalida.' })
             }
             const host = String(parsed.hostname || '').toLowerCase()
-            if (!host.endsWith('xnxx.com')) {
+            if (host !== 'xnxx.com' && !host.endsWith('.xnxx.com')) {
               return res.status(400).json({ status: false, code: 400, error: 'Solo se permiten URLs de XNXX.' })
             }
 
             // Prefer yt-dlp (generic), fallback to xnxx scraper.
             try {
-              const info = await getInfo(url);
-              const direct = await getDirectUrl(url, 'best[acodec!=none][vcodec!=none]/best');
+              const info = await getInfo(url, { signal: req.abortSignal });
+              const direct = await getDirectUrl(url, 'best[acodec!=none][vcodec!=none]/best', { signal: req.abortSignal });
               return res.status(200).json({
                 status: true,
                 result: {
@@ -138,13 +138,15 @@ app.get('/download/xnxx', async (req, res) => {
                 }
               });
             } catch {
-              const results = await xnxxdl(url);
+              if (req.abortSignal && req.abortSignal.aborted) return
+              const results = await xnxxdl(url, req.abortSignal);
               return res.status(200).json({
                 status: true,
                 result: results.result
               });
             }
         } catch (error) {
+            if (req.abortSignal && req.abortSignal.aborted) return
             const msg = error && error.message ? error.message : 'Downloader fallo'
             return res.status(502).json({ status: false, code: 502, error: msg });
         }

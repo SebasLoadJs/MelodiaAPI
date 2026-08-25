@@ -1,11 +1,14 @@
-const api = require("@fongsidev/scraper")
 const { getDirectUrl, getInfo } = require('../../lib/ytdlp')
 
-function withTimeout(promise, ms = 10000) {
-  return Promise.race([
-    promise,
-    new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))
-  ]);
+function isFacebookUrl(input) {
+  try {
+    const parsed = new URL(String(input || ''))
+    const host = parsed.hostname.toLowerCase()
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      (host === 'facebook.com' || host.endsWith('.facebook.com') || host === 'fb.watch')
+  } catch {
+    return false
+  }
 }
 
 module.exports = function (app) {
@@ -18,28 +21,28 @@ app.get('/download/facebook', async (req, res) => {
              error: 'Parametro "url" es requerido.'
            });
          }
+         if (!isFacebookUrl(url)) {
+           return res.status(400).json({ status: false, code: 400, error: 'URL de Facebook invalida.' })
+         }
           try {
-              // Prefer yt-dlp (more stable), fallback to scraper.
-              try {
-                const info = await getInfo(url)
-                const direct = await getDirectUrl(url, 'best[acodec!=none][vcodec!=none]/best')
-                return res.status(200).json({
-                  status: true,
-                  result: {
-                    title: info.title || null,
-                    thumbnail: info.thumbnail || null,
-                    url: direct,
-                    extractor: info.extractor || info.ie_key || 'yt-dlp'
-                  }
-                })
-              } catch {
-                const results = await withTimeout(api.Facebook(url), 10000);
-                return res.status(200).json({
-                    status: true,
-                    result: results.data
-                });
-              }
+              const info = await getInfo(url, { signal: req.abortSignal })
+              const direct = await getDirectUrl(
+                url,
+                'best[acodec!=none][vcodec!=none]/best',
+                { signal: req.abortSignal }
+              )
+              if (req.abortSignal && req.abortSignal.aborted) return
+              return res.status(200).json({
+                status: true,
+                result: {
+                  title: info.title || null,
+                  thumbnail: info.thumbnail || null,
+                  url: direct,
+                  extractor: info.extractor || info.ie_key || 'yt-dlp'
+                }
+              })
           } catch (error) {
+              if (req.abortSignal && req.abortSignal.aborted) return
               res.status(502).json({
                   status: false,
                   code: 502,

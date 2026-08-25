@@ -2,6 +2,9 @@
 
 const cheerio = require('cheerio')
 const safeFetch = require('./safeFetch')
+const { createProviderChain } = require('./providerChain')
+
+const webChain = createProviderChain({ name: 'web-search', timeoutMs: 13_000, cacheTtlMs: 5 * 60_000, validate: value => Array.isArray(value) && value.length > 0 })
 
 const USER_AGENT = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126 Safari/537.36'
 
@@ -63,20 +66,14 @@ async function searchWeb(query, options = {}) {
   const limit = Math.min(20, Math.max(1, Number(options.limit) || 10))
   if (!q) throw new Error('Consulta requerida')
 
-  const providers = options.providers || [
-    async () => parseDuckDuckGo(await fetchHtml(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`), limit),
-    async () => parseBing(await fetchHtml(`https://www.bing.com/search?q=${encodeURIComponent(q)}`), limit)
+  const custom = options.providers
+  const providers = custom ? custom.map((run, index) => ({ name: `custom-${index + 1}`, run })) : [
+    { name: 'duckduckgo', run: async () => parseDuckDuckGo(await fetchHtml(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`), limit) },
+    { name: 'bing', run: async () => parseBing(await fetchHtml(`https://www.bing.com/search?q=${encodeURIComponent(q)}`), limit) }
   ]
-  let lastError = null
-  for (const provider of providers) {
-    try {
-      const results = await provider()
-      if (Array.isArray(results) && results.length) return results.slice(0, limit)
-    } catch (error) {
-      lastError = error
-    }
-  }
-  throw lastError || new Error('No se encontraron resultados')
+  const result = await webChain.run(providers, { cacheKey: `${q.toLowerCase()}:${limit}`, cache: !custom })
+  if (result.value) return result.value.slice(0, limit)
+  throw new Error(result.errors.at(-1)?.message || 'No se encontraron resultados')
 }
 
 module.exports = { searchWeb, parseDuckDuckGo, parseBing }

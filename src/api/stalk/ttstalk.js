@@ -1,5 +1,5 @@
 const cheerio = require('cheerio');
-const fetch = require('node-fetch')
+const fetch = require('../../lib/safeFetch')
 
 async function tiktokStalk(user) {
   if (!user) throw new Error('Parametro "user" es requerido.')

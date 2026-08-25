@@ -1,5 +1,32 @@
 const axios = require("axios")
 
+function positiveNumber(value, fallback, min, max = Number.MAX_SAFE_INTEGER) {
+  const parsed = Number(value)
+  if (!Number.isFinite(parsed)) return fallback
+  return Math.min(max, Math.max(min, Math.floor(parsed)))
+}
+
+const TTS_MODEL_CONCURRENCY = positiveNumber(process.env.TTS_MODEL_CONCURRENCY, 3, 1, 12)
+const TTS_UPSTREAM_TIMEOUT_MS = positiveNumber(process.env.TTS_UPSTREAM_TIMEOUT_MS, 15_000, 3000, 120_000)
+const TTS_MAX_CHARS = positiveNumber(process.env.TTS_MAX_CHARS, 500, 20, 10_000)
+
+async function mapWithConcurrency(items, concurrency, mapper) {
+  const list = Array.from(items || [])
+  const results = new Array(list.length)
+  let cursor = 0
+
+  const workers = Array.from({ length: Math.min(concurrency, list.length) }, async () => {
+    while (true) {
+      const index = cursor
+      cursor += 1
+      if (index >= list.length) return
+      results[index] = await mapper(list[index], index)
+    }
+  })
+  await Promise.all(workers)
+  return results
+}
+
 async function generate(text) {
 
   var xstr = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0']
@@ -59,7 +86,8 @@ const models = {
   }
 };
 
-async function tts(text) {
+async function tts(text, options = {}) {
+  const signal = options.signal || undefined
   function getInspepek() {
     return `${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}`;
   }
@@ -71,9 +99,12 @@ async function tts(text) {
   ];
   const randomInsAgent = InsAgents[Math.floor(Math.random() * InsAgents.length)];
 
-  const requests = Object.entries(models).map(async ([modelName, {
+  const ceker_babat_punya_ins = await mapWithConcurrency(Object.entries(models), TTS_MODEL_CONCURRENCY, async ([modelName, {
     voice_id, voice_name
   }]) => {
+    if (signal && signal.aborted) {
+      throw signal.reason instanceof Error ? signal.reason : new Error('Operation aborted')
+    }
     const ngeloot = {
       raw_text: text,
       url: "https://filme.imyfone.com/text-to-speech/anime-text-to-speech/",
@@ -99,7 +130,17 @@ async function tts(text) {
     };
 
     try {
-      const useanu = await axios.post('https://voxbox-tts-api.imyfone.com/pc/v1/voice/tts', JSON.stringify(ngeloot), rekuesanu);
+      const useanu = await axios.post(
+        'https://voxbox-tts-api.imyfone.com/pc/v1/voice/tts',
+        JSON.stringify(ngeloot),
+        {
+          ...rekuesanu,
+          timeout: TTS_UPSTREAM_TIMEOUT_MS,
+          maxContentLength: 1024 * 1024,
+          maxBodyLength: 1024 * 1024,
+          signal
+        }
+      );
       const tobrut_milik_ins = useanu.data;
       const {
         channel_id,
@@ -113,15 +154,16 @@ async function tts(text) {
         voice_name
       };
     } catch (error) {
-      console.error(`Error al procesar modelo ${modelName}:`, error);
+      if (signal && signal.aborted) throw error
+      if (String(process.env.REQUEST_LOGS || '') === '1') {
+        console.error(`Error al procesar modelo ${modelName}:`, error && error.message ? error.message : error);
+      }
       return {
         modelName,
         error: `Error al procesar modelo ${modelName}`
       };
     }
   });
-
-  const ceker_babat_punya_ins = await Promise.all(requests);
 
   const data = ceker_babat_punya_ins.map(({
     modelName, channel_id, oss_url, voice_id, voice_name, error
@@ -145,14 +187,23 @@ async function tts(text) {
 
 module.exports = function(app) {
 app.get('/tools/text-to-speech', async (req, res) => {
-       const { text } = req.query
+       const text = String(req.query.text || '').trim()
          try {
-             let anu = await tts(text)  
+             if (!text) return res.status(400).json({ status: false, code: 400, error: 'Parametro "text" es requerido.' })
+             if (text.length > TTS_MAX_CHARS) {
+               return res.status(413).json({
+                 status: false,
+                 code: 413,
+                 error: `El texto supera el maximo de ${TTS_MAX_CHARS} caracteres.`
+               })
+             }
+             let anu = await tts(text, { signal: req.abortSignal })
              res.status(200).json({
                  status: true,
                  result: anu
              });
          } catch (error) {
+             if (req.abortSignal && req.abortSignal.aborted) return
              const msg = error && error.message ? error.message : 'Upstream error'
              return res.status(502).json({ status: false, code: 502, error: msg })
          }

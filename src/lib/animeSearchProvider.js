@@ -1,6 +1,9 @@
 'use strict'
 
 const axios = require('axios')
+const { createProviderChain } = require('./providerChain')
+
+const animeChain = createProviderChain({ name: 'anime-search', timeoutMs: 13_000, cacheTtlMs: 10 * 60_000, validate: value => Array.isArray(value) && value.length > 0 })
 
 function stripHtml(value) {
   return String(value || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() || null
@@ -32,24 +35,26 @@ function normalizeJikan(items) {
 
 async function searchAnime(query, options = {}) {
   const http = options.http || axios
-  try {
+  const providers = [{ name: 'jikan', run: async () => {
     const response = await http.get('https://api.jikan.moe/v4/anime', {
       params: { q: query, limit: 12 },
       timeout: 12000,
       headers: { Accept: 'application/json', 'User-Agent': 'MelodiaAPI/1.2' }
     })
-    const result = normalizeJikan(response.data?.data)
-    if (result.length) return result
-  } catch {}
-
-  const response = await http.post('https://graphql.anilist.co', {
+    return normalizeJikan(response.data?.data)
+  } }, { name: 'anilist', run: async () => {
+    const response = await http.post('https://graphql.anilist.co', {
     query: 'query ($search: String!) { Page(page: 1, perPage: 12) { media(search: $search, type: ANIME, isAdult: false) { id title { romaji english native } siteUrl coverImage { extraLarge large } status format description averageScore } } }',
     variables: { search: String(query || '') }
   }, {
     timeout: 12000,
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' }
   })
-  return normalizeAniList(response.data?.data?.Page?.media)
+    return normalizeAniList(response.data?.data?.Page?.media)
+  } }]
+  const result = await animeChain.run(providers, { cacheKey: String(query).trim().toLowerCase(), cache: !options.http })
+  if (result.value) return result.value
+  throw new Error('No hay proveedores de anime disponibles.')
 }
 
 module.exports = { searchAnime, normalizeAniList, normalizeJikan }

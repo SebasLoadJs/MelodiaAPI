@@ -1,4 +1,4 @@
-const fetch = require("node-fetch");
+const fetch = require("../../lib/safeFetch");
 const { getDirectUrl, getInfo: ytdlpGetInfo } = require('../../lib/ytdlp');
 
 const BASE_URL = "https://9xbuddy.com/";

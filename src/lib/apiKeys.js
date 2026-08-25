@@ -2,6 +2,47 @@ const crypto = require('crypto')
 
 const { query } = require('./db')
 
+function positiveNumber(value, fallback, min = 1, max = Number.MAX_SAFE_INTEGER) {
+  const parsed = Number(value)
+  if (!Number.isFinite(parsed)) return fallback
+  return Math.min(max, Math.max(min, Math.floor(parsed)))
+}
+
+const activeKeyCache = new Map()
+const touchState = new Map()
+let activeKeyCacheGeneration = 0
+const ACTIVE_KEY_TTL_MS = positiveNumber(process.env.API_KEY_CACHE_TTL_MS, 10_000, 1000)
+const INVALID_KEY_TTL_MS = positiveNumber(process.env.API_KEY_NEGATIVE_CACHE_TTL_MS, 1500, 250)
+const ACTIVE_KEY_CACHE_MAX = positiveNumber(process.env.API_KEY_CACHE_MAX, 5000, 100, 100_000)
+const KEY_TOUCH_INTERVAL_MS = positiveNumber(process.env.API_KEY_TOUCH_INTERVAL_MS, 60_000, 5000)
+
+function cacheSet(map, key, value, ttlMs, maxEntries) {
+  if (map.size >= maxEntries && !map.has(key)) {
+    const oldest = map.keys().next().value
+    if (typeof oldest !== 'undefined') map.delete(oldest)
+  }
+  map.delete(key)
+  map.set(key, { value, expiresAt: Date.now() + ttlMs })
+}
+
+function cacheGet(map, key) {
+  const hit = map.get(key)
+  if (!hit) return { found: false, value: null }
+  if (hit.expiresAt <= Date.now()) {
+    map.delete(key)
+    return { found: false, value: null }
+  }
+  // Refresh insertion order so frequently used keys are not the first evicted.
+  map.delete(key)
+  map.set(key, hit)
+  return { found: true, value: hit.value }
+}
+
+function invalidateAuthCaches() {
+	activeKeyCacheGeneration = (activeKeyCacheGeneration + 1) % Number.MAX_SAFE_INTEGER
+  activeKeyCache.clear()
+}
+
 function nowIso() {
   return new Date().toISOString()
 }
@@ -108,6 +149,8 @@ async function createKey(userId, input) {
     throw e
   }
 
+  invalidateAuthCaches()
+
   return {
     id,
     label,
@@ -170,6 +213,7 @@ async function revokeKey(userId, keyId) {
       WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL`,
     [id, uid]
   )
+  if (r.rowCount > 0) invalidateAuthCaches()
   return r.rowCount > 0
 }
 
@@ -204,6 +248,7 @@ async function rotateKey(userId, keyId) {
   }
 
   if (!r.rowCount) throw new Error('Not Found')
+  invalidateAuthCaches()
   return { id, prefix, secret }
 }
 
@@ -230,6 +275,7 @@ async function revokeBySecret(userId, secret) {
   if (!already) {
     await query('UPDATE api_keys SET revoked_at = now() WHERE id = $1', [row.id]).catch(() => {})
   }
+  invalidateAuthCaches()
   return { found: true, revoked: true, already }
 }
 
@@ -241,30 +287,64 @@ async function findActiveKey(secret) {
   if (!/^[A-Za-z0-9_-]+$/.test(s)) return null
   const h = hashKey(s)
 
-  const r = await query(
-    `SELECT id, user_id, key_prefix, label, created_at, last_used_at
-       FROM api_keys
-      WHERE key_hash = $1 AND revoked_at IS NULL
-      LIMIT 1`,
-    [h]
-  )
+  // A revoke/rotate can complete while this SELECT is in flight. In that case
+  // the cache generation changes: retry instead of repopulating stale auth data.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const cached = cacheGet(activeKeyCache, h)
+    if (cached.found) return cached.value ? { ...cached.value } : null
 
-  if (!r.rowCount) return null
-  const k = r.rows[0]
-  return {
-    id: String(k.id),
-    userId: String(k.user_id),
-    prefix: String(k.key_prefix),
-    label: k.label ? String(k.label) : null,
-    createdAt: k.created_at ? new Date(k.created_at).toISOString() : null,
-    lastUsedAt: k.last_used_at ? new Date(k.last_used_at).toISOString() : null
+    const generation = activeKeyCacheGeneration
+    const r = await query(
+      `SELECT k.id, k.user_id, k.key_prefix, k.label, k.created_at, k.last_used_at,
+              u.role AS user_role
+         FROM api_keys k
+         LEFT JOIN users u ON u.id = k.user_id
+        WHERE k.key_hash = $1 AND k.revoked_at IS NULL
+        LIMIT 1`,
+      [h]
+    )
+
+    if (generation !== activeKeyCacheGeneration) continue
+    if (!r.rowCount) {
+      cacheSet(activeKeyCache, h, null, INVALID_KEY_TTL_MS, ACTIVE_KEY_CACHE_MAX)
+      return null
+    }
+    const k = r.rows[0]
+    const value = {
+      id: String(k.id),
+      userId: String(k.user_id),
+      prefix: String(k.key_prefix),
+      label: k.label ? String(k.label) : null,
+      userRole: k.user_role ? String(k.user_role).toLowerCase() : null,
+      createdAt: k.created_at ? new Date(k.created_at).toISOString() : null,
+      lastUsedAt: k.last_used_at ? new Date(k.last_used_at).toISOString() : null
+    }
+    cacheSet(activeKeyCache, h, value, ACTIVE_KEY_TTL_MS, ACTIVE_KEY_CACHE_MAX)
+    return { ...value }
   }
+
+  // Prefer a transient authentication miss over authorizing a value that raced
+  // repeatedly with revocation/rotation.
+  return null
 }
 
 async function touchKey(keyId) {
   const id = String(keyId || '')
   if (!id) return
-  await query('UPDATE api_keys SET last_used_at = now() WHERE id = $1', [id]).catch(() => {})
+  const now = Date.now()
+  const last = Number(touchState.get(id) || 0)
+  if (now - last < KEY_TOUCH_INTERVAL_MS) return
+
+  if (touchState.size >= ACTIVE_KEY_CACHE_MAX && !touchState.has(id)) {
+    const oldest = touchState.keys().next().value
+    if (typeof oldest !== 'undefined') touchState.delete(oldest)
+  }
+  touchState.delete(id)
+  touchState.set(id, now)
+
+  await query('UPDATE api_keys SET last_used_at = now() WHERE id = $1', [id]).catch(() => {
+    touchState.delete(id)
+  })
 }
 
 module.exports = {

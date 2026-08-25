@@ -3,9 +3,11 @@ const { spawn } = require('child_process')
 const fs = require('fs')
 const path = require('path')
 const os = require('os')
+const { setTimeout: delay } = require('node:timers/promises')
 const { getDirectAudioUrl, getDirectVideoUrl, getInfo } = require('../../lib/ytdlp')
 const { buildSelfApiUrl } = require('../../lib/apiUrlAuth')
 const { setAttachmentHeaders } = require('../../lib/downloadResponse')
+const { assertYouTubeUrl } = require('../../lib/youtubeUrl')
 
 function apiError(res, err, opts = {}) {
 	if (typeof sendApiError === 'function') return sendApiError(res, err, opts)
@@ -24,78 +26,61 @@ function isAllowedMediaHost(hostname) {
 	)
 }
 
-async function streamUpstream(req, res, directUrl) {
-	let u
+// Streaming con bypass del throttle de googlevideo (Range: bytes=0-): lib compartida.
+const { estimateAudioBytes, streamUpstream, streamTranscodeToMp3 } = require('../../lib/upstream')
+
+// Probar si una URL de upstream es accesible antes de intentar streaming completo.
+async function probeUpstream(directUrl, signal) {
+	if (!directUrl) return false
 	try {
-		u = new URL(String(directUrl))
-	} catch {
-		return res.status(502).json({
-			status: false,
-			code: 502,
-			error: 'Bad upstream URL'
-		})
-	}
-	if (!isAllowedMediaHost(u.hostname)) {
-		return res.status(502).json({
-			status: false,
-			code: 502,
-			error: 'Upstream host not allowed'
-		})
-	}
-	const range = req.headers.range
-	let upstream
-	try {
-		upstream = await axios({
+		const u = new URL(directUrl)
+		const res = await axios({
 			method: 'GET',
 			url: u.toString(),
-			headers: {
-				'User-Agent':
-					'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
-				Accept: '*/*',
-				...(range ? { Range: range } : {})
-			},
-			responseType: 'stream',
-			timeout: 20000,
-			maxRedirects: 5,
-			validateStatus: (s) => s >= 200 && s < 400
+			headers: { 'User-Agent': 'Mozilla/5.0', Accept: '*/*', Range: 'bytes=0-0' },
+			timeout: 8000,
+			signal,
+			validateStatus: (s) => s >= 200 && s < 400,
+			family: 4
 		})
-	} catch (e) {
-		const status = e && e.response ? e.response.status : 502
-		const code = status === 404 ? 404 : 502
-		return res.status(code).json({
-			status: false,
-			code,
-			error: 'Upstream error'
-		})
+		if (res && res.data && typeof res.data.destroy === 'function') res.data.destroy()
+		return true
+	} catch {
+		return false
 	}
-
-	const h = upstream.headers || {}
-	if (h['content-type']) res.setHeader('Content-Type', h['content-type'])
-	if (h['content-length']) res.setHeader('Content-Length', h['content-length'])
-	if (h['accept-ranges']) res.setHeader('Accept-Ranges', h['accept-ranges'])
-	if (h['content-range']) res.setHeader('Content-Range', h['content-range'])
-	if (h['etag']) res.setHeader('ETag', h['etag'])
-	if (h['last-modified']) res.setHeader('Last-Modified', h['last-modified'])
-	res.setHeader('Cache-Control', 'no-store')
-	setAttachmentHeaders(req, res, {
-		fallbackBase: 'media',
-		fallbackExt: String(req.query.type || '').toLowerCase() === 'mp4' ? 'mp4' : 'm4a',
-		contentType: h['content-type']
-	})
-
-	res.status(upstream.status || (range ? 206 : 200))
-
-	upstream.data.on('error', () => {
-		try { res.destroy() } catch { }
-	})
-	req.on('close', () => {
-		try { upstream.data.destroy() } catch { }
-	})
-
-	return upstream.data.pipe(res)
 }
 
-async function downloadToBuffer(directUrl, timeoutMs = 120000) {
+function throwIfAborted(signal) {
+	if (!signal || !signal.aborted) return
+	if (typeof signal.throwIfAborted === 'function') signal.throwIfAborted()
+	throw signal.reason instanceof Error ? signal.reason : new Error('Request aborted')
+}
+
+function requestClosed(req, res) {
+	return !!(
+		(req && req.abortSignal && req.abortSignal.aborted) ||
+		(res && (res.writableEnded || res.destroyed))
+	)
+}
+
+async function allAbortOnError(tasks, signal) {
+	throwIfAborted(signal)
+	const controller = new AbortController()
+	const onAbort = () => controller.abort(signal.reason)
+	if (signal) signal.addEventListener('abort', onAbort, { once: true })
+
+	try {
+		return await Promise.all(tasks.map((task) => task(controller.signal)))
+	} catch (error) {
+		if (!controller.signal.aborted) controller.abort(error)
+		throw error
+	} finally {
+		if (signal) signal.removeEventListener('abort', onAbort)
+	}
+}
+
+async function downloadToBuffer(directUrl, timeoutMs = 120000, signal) {
+	throwIfAborted(signal)
 	let u
 	try {
 		u = new URL(String(directUrl))
@@ -116,6 +101,7 @@ async function downloadToBuffer(directUrl, timeoutMs = 120000) {
 		},
 		responseType: 'arraybuffer',
 		timeout: timeoutMs,
+		signal,
 		maxRedirects: 5,
 		validateStatus: (s) => s >= 200 && s < 400
 	})
@@ -168,65 +154,35 @@ function transcodeBufferToMp3(inputBuffer, timeoutMs = 180000) {
 	})
 }
 
-async function transcodeToMp3(req, res, directUrl) {
-	let u
-	try { u = new URL(String(directUrl)) } catch {
-		return apiError(res, new Error('Bad upstream URL'), { status: 502 })
-	}
-	if (!isAllowedMediaHost(u.hostname)) {
-		return apiError(res, new Error('Upstream host not allowed'), { status: 502 })
-	}
-
-	let upstream
-	try {
-		upstream = await axios({
-			method: 'GET', url: u.toString(),
-			headers: { 'User-Agent': 'Mozilla/5.0', Accept: '*/*' },
-			responseType: 'stream', timeout: 20000, maxRedirects: 5,
-			validateStatus: (s) => s >= 200 && s < 400
-		})
-	} catch (e) {
-		return apiError(res, e, { status: 502, upstream: true })
-	}
-
-	const ff = spawn('ffmpeg', [
-		'-hide_banner', '-loglevel', 'error',
-		'-i', 'pipe:0',
-		'-vn', '-ac', '2', '-ar', '44100', '-b:a', '128k',
-		'-f', 'mp3', 'pipe:1'
-	])
-
-	res.setHeader('Content-Type', 'audio/mpeg')
-	res.setHeader('Cache-Control', 'no-store')
-	setAttachmentHeaders(req, res, { fallbackBase: 'media', fallbackExt: 'mp3', contentType: 'audio/mpeg' })
-	res.status(200)
-
-	upstream.data.pipe(ff.stdin)
-	ff.stdout.pipe(res)
-
-	ff.stderr.on('data', () => {}) // suppress
-	upstream.data.on('error', () => { try { ff.kill() } catch {} })
-	req.on('close', () => { try { upstream.data.destroy(); ff.kill() } catch {} })
-	ff.on('error', () => { try { res.destroy() } catch {} })
-
-	return new Promise((resolve) => ff.on('close', resolve))
+async function transcodeToMp3(req, res, directUrl, options = {}) {
+	return streamTranscodeToMp3(req, res, directUrl, {
+		bitrate: '128k',
+		estimatedBytes: options.estimatedBytes,
+		refreshDirectUrl: options.refreshDirectUrl
+	})
 }
 
-async function resolveRedirectOnce(url) {
-    try {
-        const res = await axios.get(url, {
-            maxRedirects: 0,
-            timeout: 12000,
+async function resolveRedirectOnce(url, signal) {
+	throwIfAborted(signal)
+	    try {
+	        const res = await axios.get(url, {
+	            maxRedirects: 0,
+	            timeout: 12000,
+	            signal,
+	            responseType: 'stream',
             validateStatus: (s) => s >= 200 && s < 400
         })
         const loc = res && res.headers ? (res.headers.location || res.headers.Location) : null
+        if (res && res.data && typeof res.data.destroy === 'function') res.data.destroy()
         return loc || url
-    } catch {
-        return url
-    }
+	    } catch (error) {
+	        throwIfAborted(signal)
+	        return url
+	    }
 }
 
-async function Ytdll(url, type) {
+async function Ytdll(url, type, signal) {
+	throwIfAborted(signal)
     const headers = {
         "accept": "*/*",
         "accept-language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
@@ -249,62 +205,109 @@ async function Ytdll(url, type) {
         return result
     }
 
-    const initial = await axios.get(`https://d.ymcdn.org/api/v1/init?p=y&23=1llum1n471&_=${Math.random()}`, { headers })
+    const timeout = 12_000
+	    const initial = await axios.get(`https://d.ymcdn.org/api/v1/init?p=y&23=1llum1n471&_=${Math.random()}`, { headers, timeout, signal })
     const init = initial.data
 
     const id = url.match(/(?:youtu\.be\/|youtube\.com\/(?:.*v=|.*\/|.*embed\/))([^&?/]+)/)?.[1]
+    if (!id) throw new Error('No se pudo obtener el ID del video de YouTube.')
 
-    let mp4_ = init.convertURL+`&v=${id}&f=mp4&_=${Math.random()}`
-    let mp3_ = init.convertURL+`&v=${id}&f=mp3&_=${Math.random()}`
-
-    const mp4__ = await axios.get(mp4_, { headers })
-    const mp3__ = await axios.get(mp3_, { headers })
-
-    let info = {}
-    while (true) {
-        let j = await axios.get(mp3__.data.progressURL, { headers })
-        info = j.data
-        if (info.progress == 3) break
+    const requestedType = String(type || '').toLowerCase()
+    const formats = requestedType === 'mp4'
+        ? ['mp4']
+        : (requestedType === 'mp3' ? ['mp3'] : ['mp3', 'mp4'])
+	    const conversions = []
+	    for (const format of formats) {
+	        throwIfAborted(signal)
+	        const convertUrl = `${init.convertURL}&v=${id}&f=${format}&_=${Math.random()}`
+	        const response = await axios.get(convertUrl, { headers, timeout, signal })
+	        conversions.push([format, response.data])
+	    }
+    const byFormat = Object.fromEntries(conversions)
+    const progressSource = byFormat.mp3 || byFormat.mp4
+    if (!progressSource || !progressSource.progressURL) {
+        throw new Error('El proveedor no inicio la conversion.')
     }
+
+	    let info = {}
+	    for (let attempt = 0; attempt < 12; attempt += 1) {
+	        throwIfAborted(signal)
+	        const j = await axios.get(progressSource.progressURL, { headers, timeout, signal })
+	        info = j.data
+	        if (info.progress == 3) break
+	        await delay(500, undefined, { signal })
+    }
+    if (info.progress != 3) throw new Error('El proveedor no completo la conversion a tiempo.')
 
     return {
         title: info.title,
-        mp3: mp3__.data.downloadURL, 
-        mp4: mp4__.data.downloadURL
+        mp3: byFormat.mp3 ? byFormat.mp3.downloadURL : null,
+        mp4: byFormat.mp4 ? byFormat.mp4.downloadURL : null
     }
 }
 
 module.exports = function (app) {
-app.get('/download/ytdl', async (req, res) => {
-       const { url } = req.query
-        try {
-			const raw = String(req.query.raw || '') === '1'
+	app.get('/download/ytdl', async (req, res) => {
+	       const { url } = req.query
+	        try {
+				const signal = req.abortSignal
+				throwIfAborted(signal)
+				assertYouTubeUrl(url)
+				const raw = String(req.query.raw || '') === '1'
 			const type = String(req.query.type || '').toLowerCase()
 
 			if (raw) {
-				let direct = null
-				try {
-					console.log('[DEBUG] Intentando getDirectUrl para:', url, 'type:', type || 'audio')
-					direct = type === 'mp4' ? await getDirectVideoUrl(url) : await getDirectAudioUrl(url)
-					console.log('[DEBUG] URL directa obtenida:', direct ? 'OK' : 'NULL')
-				} catch (e) {
-					console.log('[DEBUG] Error getDirectUrl:', e.message)
-					const results = await Ytdll(url)
-					direct = type === 'mp4' ? results.mp4 : results.mp3
-					if (direct) direct = await resolveRedirectOnce(direct)
-				}
+					let direct = null
+					try {
+						direct = type === 'mp4'
+							? await getDirectVideoUrl(url, { signal })
+							: await getDirectAudioUrl(url, { signal })
+					} catch (e) {
+						throwIfAborted(signal)
+						if (String(process.env.REQUEST_LOGS || '') === '1') {
+						console.warn('[ytdl] primary extractor failed:', e && e.message ? e.message : e)
+					}
+						const results = await Ytdll(url, type === 'mp4' ? 'mp4' : 'mp3', signal)
+						direct = type === 'mp4' ? results.mp4 : results.mp3
+						if (direct) direct = await resolveRedirectOnce(direct, signal)
+					}
+					throwIfAborted(signal)
+
+					// Si la URL directa no es accesible (googlevideo bloqueado), fallback a ymcdn
+					if (direct && !(await probeUpstream(direct, signal))) {
+						if (String(process.env.REQUEST_LOGS || '') === '1') {
+							console.warn('[ytdl] upstream probe failed, falling back to ymcdn')
+						}
+						try {
+							const results = await Ytdll(url, type === 'mp4' ? 'mp4' : 'mp3', signal)
+							const ymcdnUrl = type === 'mp4' ? results.mp4 : results.mp3
+							if (ymcdnUrl) {
+								direct = await resolveRedirectOnce(ymcdnUrl, signal)
+							}
+						} catch { }
+					}
+
 				if (!direct) return apiError(res, new Error('No direct url'), { status: 502, upstream: true })
+				const refreshDirectUrl = () => type === 'mp4'
+					? getDirectVideoUrl(url, { signal, refresh: true })
+					: getDirectAudioUrl(url, { signal, refresh: true })
 				// Video: pipe raw stream. Audio: transcode to MP3 for WhatsApp compatibility.
-				if (type === 'mp4') return streamUpstream(req, res, direct)
-				return transcodeToMp3(req, res, direct)
+				if (type === 'mp4') return streamUpstream(req, res, direct, { refreshDirectUrl })
+				let estimatedBytes = null
+				try {
+					const info = await getInfo(url, { signal })
+					estimatedBytes = estimateAudioBytes(info && info.duration, '128k')
+				} catch { }
+				return transcodeToMp3(req, res, direct, { estimatedBytes, refreshDirectUrl })
 			}
 
             try {
-                const [mp3, mp4, info] = await Promise.all([
-                    getDirectAudioUrl(url),
-                    getDirectVideoUrl(url),
-                    getInfo(url)
-                ])
+	                const [mp3, mp4, info] = await allAbortOnError([
+	                    (primarySignal) => getDirectAudioUrl(url, { signal: primarySignal }),
+	                    (primarySignal) => getDirectVideoUrl(url, { signal: primarySignal }),
+	                    (primarySignal) => getInfo(url, { signal: primarySignal })
+	                ], signal)
+					throwIfAborted(signal)
 
 				const mp3Url = buildSelfApiUrl(req, '/download/ytdl', {
 					url,
@@ -332,11 +335,13 @@ app.get('/download/ytdl', async (req, res) => {
                     status: true,
                     result
                 })
-            } catch (_) {
-                const results = await Ytdll(url);
-                results.mp3 = await resolveRedirectOnce(results.mp3)
-                results.mp4 = await resolveRedirectOnce(results.mp4)
-                results.source = 'ymcdn'
+	            } catch (error) {
+	                throwIfAborted(signal)
+	                const results = await Ytdll(url, undefined, signal);
+	                results.mp3 = await resolveRedirectOnce(results.mp3, signal)
+	                results.mp4 = await resolveRedirectOnce(results.mp4, signal)
+	                results.source = 'ymcdn'
+					throwIfAborted(signal)
 
 	                if (results.mp3) results.mp3 = buildSelfApiUrl(req, '/download/ytdl', { url, type: 'mp3', raw: 1, download: 1, filename: results.title || null })
 	                if (results.mp4) results.mp4 = buildSelfApiUrl(req, '/download/ytdl', { url, type: 'mp4', raw: 1, download: 1, filename: results.title || null })
@@ -347,8 +352,9 @@ app.get('/download/ytdl', async (req, res) => {
                 });
             }
 
-		} catch (error) {
-			const msg = error && error.message ? error.message : 'Upstream error'
+			} catch (error) {
+				if (requestClosed(req, res)) return
+				const msg = error && error.message ? error.message : 'Upstream error'
 			return res.status(502).json({ status: false, code: 502, error: msg })
 		}
 	});

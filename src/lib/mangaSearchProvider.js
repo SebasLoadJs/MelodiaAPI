@@ -1,6 +1,9 @@
 'use strict'
 
 const axios = require('axios')
+const { createProviderChain } = require('./providerChain')
+
+const mangaChain = createProviderChain({ name: 'manga-search', timeoutMs: 13_000, cacheTtlMs: 10 * 60_000, validate: value => Array.isArray(value) && value.length > 0 })
 
 function stripHtml(value) {
   return String(value || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() || null
@@ -32,16 +35,19 @@ function normalizeAniList(item) {
 
 async function searchManga(query, options = {}) {
   const http = options.http || axios
-  try {
+  const providers = [{ name: 'jikan', run: async () => {
     const response = await http.get('https://api.jikan.moe/v4/manga', { timeout: 12_000, params: { q: query, limit: 10, sfw: true } })
-    const result = (response.data?.data || []).map(normalizeJikan)
-    if (result.length) return result
-  } catch {}
-  const response = await http.post('https://graphql.anilist.co', {
+    return (response.data?.data || []).map(normalizeJikan)
+  } }, { name: 'anilist', run: async () => {
+    const response = await http.post('https://graphql.anilist.co', {
     query: 'query ($search: String!) { Page(page: 1, perPage: 10) { media(search: $search, type: MANGA, isAdult: false) { title { romaji english native } siteUrl coverImage { extraLarge large } status format description averageScore chapters volumes staff { edges { role node { name { full } } } } } } }',
     variables: { search: String(query || '') }
   }, { timeout: 12_000, headers: { Accept: 'application/json', 'Content-Type': 'application/json' } })
-  return (response.data?.data?.Page?.media || []).map(normalizeAniList)
+    return (response.data?.data?.Page?.media || []).map(normalizeAniList)
+  } }]
+  const result = await mangaChain.run(providers, { cacheKey: String(query).trim().toLowerCase(), cache: !options.http })
+  if (result.value) return result.value
+  throw new Error('No hay proveedores de manga disponibles.')
 }
 
 module.exports = { searchManga, normalizeJikan, normalizeAniList }

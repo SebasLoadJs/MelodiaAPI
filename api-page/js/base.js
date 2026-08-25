@@ -815,18 +815,31 @@
       });
     }
 
-    // SSE fallback for unread counter
-    try {
-      notif.sse = new EventSource('/notifications/stream');
-      notif.sse.addEventListener('unread', (ev) => {
-        try {
-          const payload = JSON.parse(ev.data || '{}');
-          if (typeof payload.unread === 'number') setBadge(payload.unread);
-        } catch {}
-      });
-    } catch {
-      // ignore
-    }
+    // SSE is a fallback only. Keeping Socket.IO and SSE open in every tab used
+    // to duplicate connections and PostgreSQL unread-count polling.
+    const stopSse = () => {
+      if (!notif.sse) return;
+      try { notif.sse.close(); } catch {}
+      notif.sse = null;
+    };
+    const startSse = () => {
+      if (notif.sse || typeof window.EventSource !== 'function') return;
+      try {
+        notif.sse = new EventSource('/notifications/stream');
+        notif.sse.addEventListener('unread', (ev) => {
+          try {
+            const payload = JSON.parse(ev.data || '{}');
+            if (typeof payload.unread === 'number') setBadge(payload.unread);
+          } catch {}
+        });
+      } catch {
+        notif.sse = null;
+      }
+    };
+
+    app.on('socket:connect', stopSse);
+    app.on('socket:disconnect', startSse);
+    if (!state.socket || !state.socket.connected) startSse();
 
     // Socket events
     app.on('notification:new', async (n) => {

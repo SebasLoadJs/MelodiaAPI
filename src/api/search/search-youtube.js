@@ -1,4 +1,4 @@
-const yts = require('yt-search');
+const { searchYouTube } = require('../../lib/youtubeSearchProvider');
     
 module.exports = function(app) {
 app.get('/search/youtube', async (req, res) => {
@@ -7,14 +7,11 @@ app.get('/search/youtube', async (req, res) => {
             return res.status(400).json({ status: false, error: 'Query is required' });
         }
         try {
-            const ytResults = await yts.search(q);
-            const ytTracks = ytResults.videos.map(video => ({
-                title: video.title,
-                channel: video.author.name,
-                duration: video.duration.timestamp,
-                imageUrl: video.thumbnail,
-                link: video.url
-            }));
+            const search = await searchYouTube(q);
+            const ytTracks = search.videos;
+            if (!search.available && !ytTracks.length) {
+                return res.status(503).json({ status: false, error: 'La búsqueda de YouTube no está disponible temporalmente.' });
+            }
             res.status(200).json({
                 status: true,
                 result: ytTracks

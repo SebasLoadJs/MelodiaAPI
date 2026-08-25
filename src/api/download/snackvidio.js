@@ -9,7 +9,8 @@ function normalizeHttpUrl(input) {
   return 'https://' + raw;
 }
 
-async function snackvideo(url) {
+// Fallback: scraper directo de getsnackvideo.com (a veces cambia/bloquea).
+async function snackvideoScraper(url) {
   const inputUrl = normalizeHttpUrl(url);
   if (!inputUrl) throw new Error('Parametro "url" es requerido.');
 
@@ -73,6 +74,50 @@ async function snackvideo(url) {
     downloadUrl,
     url: downloadUrl
   };
+}
+
+// Primario: API pública de siputzx (más estable que el scraper directo).
+async function snackvideoSiputzx(url) {
+  const inputUrl = normalizeHttpUrl(url);
+  if (!inputUrl) throw new Error('Parametro "url" es requerido.');
+
+  const api = 'https://api.siputzx.my.id/api/d/snackvideo?url=' + encodeURIComponent(inputUrl);
+  const { data } = await axios.get(api, {
+    timeout: 25000,
+    headers: { Accept: 'application/json' },
+    validateStatus: (s) => s >= 200 && s < 500
+  });
+
+  if (!data || data.status !== true || !data.data) {
+    throw new Error('siputzx snackvideo sin resultado.');
+  }
+
+  const d = data.data;
+  const downloadUrl = d.videoUrl || d.url || d.download || d.hd || d.sd || '';
+  if (!downloadUrl) throw new Error('siputzx snackvideo sin link.');
+
+  return {
+    thumbnail: d.thumbnail || d.cover || null,
+    downloadUrl,
+    url: downloadUrl,
+    title: d.title || null
+  };
+}
+
+// Intenta siputzx; si falla, cae al scraper directo de getsnackvideo.com.
+async function snackvideo(url) {
+  try {
+    return await snackvideoSiputzx(url);
+  } catch (primaryErr) {
+    try {
+      return await snackvideoScraper(url);
+    } catch (fallbackErr) {
+      throw new Error(
+        'No se pudo extraer SnackVideo (siputzx: ' + primaryErr.message +
+        ' | scraper: ' + fallbackErr.message + ')'
+      );
+    }
+  }
 }
 
 module.exports = function (app) {

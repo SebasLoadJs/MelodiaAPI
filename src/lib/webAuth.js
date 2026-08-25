@@ -205,7 +205,15 @@ function createAuth() {
       if (typeof isApiPathFn === 'function' && isApiPathFn(req.path)) return next()
 
       // Always allow auth routes and public JSON.
-      if (req.path === '/login' || req.path === '/dev/login' || req.path === '/owner/login' || req.path === '/logout' || req.path === '/healthz') return next()
+      if (
+        req.path === '/login' ||
+        req.path === '/dev/login' ||
+        req.path === '/owner/login' ||
+        req.path === '/logout' ||
+        req.path === '/healthz' ||
+        req.path === '/livez' ||
+        req.path === '/readyz'
+      ) return next()
       if (req.path === '/register' || req.path === '/forgot' || req.path === '/reset') return next()
       if (req.path === '/status.json') return next()
       if (isAssetPath(req.path)) return next()

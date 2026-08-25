@@ -9,6 +9,8 @@ const rateLimit = require('express-rate-limit');
 const pinoHttp = require('pino-http');
 const { Server: SocketIOServer } = require('socket.io');
 const { z } = require('zod');
+const { installAsyncSafety } = require('./src/lib/asyncSafety')
+const { createLoadController } = require('./src/lib/loadControl')
 
 // Load environment variables from .env (if present)
 require('dotenv').config({ path: path.join(__dirname, '.env') })
@@ -22,15 +24,36 @@ const userStore = require('./src/lib/userStore')
 const apiKeys = require('./src/lib/apiKeys')
 const billing = require('./src/lib/billing')
 const monitor = require('./src/lib/monitor')
-const { query, tx } = require('./src/lib/db')
+const { query, tx, checkReadiness: checkDatabaseReadiness, closePool } = require('./src/lib/db')
 const { getSessionFromCookieHeader } = require('./src/lib/session')
+const { closeYtDlp } = require('./src/lib/ytdlp')
+const { closeUpstream } = require('./src/lib/upstream')
+const { closeSpotifyDirect } = require('./src/lib/spotifyDirect')
 
 const app = express();
-const PORT = process.env.PORT || 4000;
+installAsyncSafety(app)
 
-// Nginx sits in front; trust one proxy hop.
-app.set('trust proxy', 1);
-app.set("json spaces", 2);
+const loadController = createLoadController()
+app.locals.loadController = loadController
+
+const PORT = process.env.PORT || 4000;
+const HOST = String(process.env.HOST || '127.0.0.1').trim() || '127.0.0.1';
+
+function envInteger(name, fallback, min = 0, max = Number.MAX_SAFE_INTEGER) {
+    const value = Number(process.env[name])
+    if (!Number.isFinite(value)) return fallback
+    return Math.min(max, Math.max(min, Math.floor(value)))
+}
+
+// Nginx normally sits in front; keep the number of trusted hops explicit.
+app.set('trust proxy', envInteger('TRUST_PROXY_HOPS', 1, 0, 16));
+const configuredJsonSpaces = Number(process.env.JSON_SPACES)
+app.set(
+  'json spaces',
+  Number.isFinite(configuredJsonSpaces)
+    ? Math.min(4, Math.max(0, Math.floor(configuredJsonSpaces)))
+    : (process.env.NODE_ENV === 'production' ? 0 : 2)
+);
 app.disable('x-powered-by');
 
 app.use(
@@ -47,9 +70,38 @@ app.use(
   })
 )
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: false }));
-app.use(cors());
+const _corsOrigins = (process.env.CORS_ORIGIN || 'https://api.melodiaauris.qzz.io')
+  .split(',').map(s => s.trim()).filter(Boolean)
+app.use(cors({
+  origin: (origin, cb) => {
+    // Allow server-to-server (no Origin header) and listed origins.
+    if (!origin || _corsOrigins.includes(origin)) return cb(null, true)
+    cb(new Error('CORS'))
+  },
+  credentials: true,
+}));
+
+// Protect the process before body parsing allocates buffers. The default
+// express-rate-limit key is the client IP (and handles IPv6 subnet masking).
+const edgeLimiter = rateLimit({
+  windowMs: envInteger('EDGE_RATE_LIMIT_WINDOW_MS', 60_000, 1000, 24 * 60 * 60_000),
+  max: envInteger('EDGE_RATE_LIMIT_MAX', 1200, 1, 1_000_000),
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => {
+    return res.status(429).json({
+      status: false,
+      code: 429,
+      error: 'Too Many Requests'
+    })
+  }
+})
+
+app.use(edgeLimiter)
+
+const requestBodyLimit = String(process.env.REQUEST_BODY_LIMIT || '256kb')
+app.use(express.json({ limit: requestBodyLimit }));
+app.use(express.urlencoded({ extended: false, limit: requestBodyLimit }));
 
 // Uploaded assets
 const uploadsRoot = path.join(__dirname, 'data', 'uploads')
@@ -70,8 +122,41 @@ function requireRole(roles) {
 }
 
 app.get('/healthz', (req, res) => res.status(200).send('ok'))
+app.get('/livez', (req, res) => res.status(200).send('ok'))
+app.get('/readyz', async (req, res) => {
+    const snapshot = loadController.snapshot()
+    const database = await checkDatabaseReadiness()
+    const ready = snapshot.ready && database.ok
+    return res.status(ready ? 200 : 503).json({
+        status: ready,
+        result: {
+            accepting: snapshot.accepting,
+            active: snapshot.active,
+            queued: snapshot.queued,
+            capacity: snapshot.maxActive,
+            database: database.ok
+        }
+    })
+})
 app.get('/logout', webAuth.logoutHandler)
-app.post('/login', webAuth.loginUserHandler)
+
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { status: false, code: 429, error: 'Demasiados intentos. Intenta de nuevo en 15 minutos.' },
+})
+
+const accountLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: envInteger('ACCOUNT_RATE_LIMIT_MAX', 20, 1, 10_000),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { status: false, code: 429, error: 'Demasiadas solicitudes. Intenta de nuevo mas tarde.' },
+})
+
+app.post('/login', loginLimiter, webAuth.loginUserHandler)
 app.get('/login', (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     res.sendFile(path.join(__dirname, 'api-page', 'login.html'))
@@ -82,26 +167,26 @@ app.get('/dev/login', (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     res.sendFile(path.join(__dirname, 'api-page', 'login.html'))
 })
-app.post('/dev/login', webAuth.loginDevHandler)
+app.post('/dev/login', loginLimiter, webAuth.loginDevHandler)
 app.get('/owner/login', (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     res.sendFile(path.join(__dirname, 'api-page', 'login.html'))
 })
-app.post('/owner/login', webAuth.loginOwnerHandler)
+app.post('/owner/login', loginLimiter, webAuth.loginOwnerHandler)
 
-app.post('/register', webAuth.registerHandler)
+app.post('/register', accountLimiter, webAuth.registerHandler)
 app.get('/register', (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     res.sendFile(path.join(__dirname, 'api-page', 'register.html'))
 })
 
-app.post('/forgot', webAuth.forgotHandler)
+app.post('/forgot', accountLimiter, webAuth.forgotHandler)
 app.get('/forgot', (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     res.sendFile(path.join(__dirname, 'api-page', 'forgot.html'))
 })
 
-app.post('/reset', webAuth.resetHandler)
+app.post('/reset', accountLimiter, webAuth.resetHandler)
 app.get('/reset', (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     res.sendFile(path.join(__dirname, 'api-page', 'reset.html'))
@@ -410,6 +495,7 @@ app.post('/admin/plans', requireRole(['owner', 'developer']), async (req, res) =
         return res.status(500).json({ status: false, code: 500, error: e && e.message ? e.message : 'Internal Error' })
     }
 
+    billing.invalidatePlanCaches({ planId: id })
     const plans = await billing.listPlans({ activeOnly: false })
     return res.json({ status: true, result: { plans } })
 })
@@ -427,6 +513,8 @@ app.post('/admin/plans/:id', requireRole(['owner', 'developer']), async (req, re
     if (Object.prototype.hasOwnProperty.call(body, 'price')) updates.price = body.price
     if (Object.prototype.hasOwnProperty.call(body, 'priceCents')) updates.priceCents = body.priceCents
     if (Object.prototype.hasOwnProperty.call(body, 'monthlyRequestLimit')) updates.monthlyRequestLimit = body.monthlyRequestLimit
+    if (Object.prototype.hasOwnProperty.call(body, 'active')) updates.active = body.active
+    if (Object.prototype.hasOwnProperty.call(body, 'sortOrder')) updates.sortOrder = body.sortOrder
 
     const schema = z
         .object({
@@ -512,6 +600,7 @@ app.post('/admin/plans/:id', requireRole(['owner', 'developer']), async (req, re
     )
 
     if (!r.rowCount) return res.status(404).json({ status: false, code: 404, error: 'Not Found' })
+    billing.invalidatePlanCaches({ planId })
     const plans = await billing.listPlans({ activeOnly: false })
     return res.json({ status: true, result: { plans } })
 })
@@ -557,11 +646,11 @@ app.get('/admin/users', requireRole(['owner', 'developer']), async (req, res) =>
         // Hide internal pseudo-accounts from the users admin.
         const internalIds = ['owner', 'developer', 'admin']
 
-        const values = [monthStart, limit, offset]
-        let where = `WHERE u.id NOT IN ('${internalIds.join("','")}' )`
+        const values = [monthStart, limit, offset, internalIds]
+        let where = `WHERE u.id != ALL($4)`
         if (q) {
             values.push(`%${q}%`)
-            where += ' AND (u.email ILIKE $4 OR u.name ILIKE $4 OR u.id ILIKE $4)'
+            where += ' AND (u.email ILIKE $5 OR u.name ILIKE $5 OR u.id ILIKE $5)'
         }
 
         const r = await query(
@@ -599,11 +688,11 @@ app.get('/admin/users', requireRole(['owner', 'developer']), async (req, res) =>
             values
         )
 
-        const countValues = []
-        let countWhere = `WHERE u.id NOT IN ('${internalIds.join("','")}' )`
+        const countValues = [internalIds]
+        let countWhere = `WHERE u.id != ALL($1)`
         if (q) {
             countValues.push(`%${q}%`)
-            countWhere += ' AND (u.email ILIKE $1 OR u.name ILIKE $1 OR u.id ILIKE $1)'
+            countWhere += ' AND (u.email ILIKE $2 OR u.name ILIKE $2 OR u.id ILIKE $2)'
         }
         const c = await query(`SELECT COUNT(*)::int AS c FROM users u ${countWhere}`, countValues)
         const total = Number((c.rows[0] && c.rows[0].c) || 0)
@@ -736,7 +825,7 @@ app.post('/owner/billing/set-plan', requireRole(['owner', 'developer']), async (
 
 // Avatar upload (multipart/form-data, field: avatar)
 const avatarDir = path.join(uploadsRoot, 'avatars')
-const avatarMaxBytes = Math.max(1, Number(process.env.AVATAR_MAX_MB || 5)) * 1024 * 1024
+const avatarMaxBytes = envInteger('AVATAR_MAX_MB', 5, 1, 50) * 1024 * 1024
 
 const avatarUpload = multer({
     storage: multer.diskStorage({
@@ -952,10 +1041,41 @@ app.post('/notifications/clear', async (req, res) => {
     }
 })
 
-// Realtime notifications (SSE)
+// Realtime notifications (SSE). Bound connections so a reconnect storm cannot
+// create an unlimited number of polling intervals and PostgreSQL queries.
+const sseConnectionsByUser = new Map()
+let sseConnectionTotal = 0
+const SSE_MAX_TOTAL = envInteger('SSE_MAX_CONNECTIONS', 100, 1, 100_000)
+const SSE_MAX_PER_USER = envInteger('SSE_MAX_CONNECTIONS_PER_USER', 2, 1, 100)
+
 app.get('/notifications/stream', async (req, res) => {
     const s = req.webSession || null
     if (!s || !s.uid) return res.status(401).end()
+
+    const uid = String(s.uid)
+    const currentForUser = Number(sseConnectionsByUser.get(uid) || 0)
+    if (sseConnectionTotal >= SSE_MAX_TOTAL || currentForUser >= SSE_MAX_PER_USER) {
+        res.setHeader('Retry-After', '5')
+        return res.status(503).json({ status: false, code: 503, error: 'Demasiadas conexiones en tiempo real' })
+    }
+
+    sseConnectionTotal += 1
+    sseConnectionsByUser.set(uid, currentForUser + 1)
+
+    let closed = false
+    let polling = false
+    let interval = null
+    const cleanup = () => {
+        if (closed) return
+        closed = true
+        if (interval) clearInterval(interval)
+        sseConnectionTotal = Math.max(0, sseConnectionTotal - 1)
+        const count = Math.max(0, Number(sseConnectionsByUser.get(uid) || 0) - 1)
+        if (count === 0) sseConnectionsByUser.delete(uid)
+        else sseConnectionsByUser.set(uid, count)
+    }
+    req.once('aborted', cleanup)
+    res.once('close', cleanup)
 
     res.status(200)
     res.setHeader('Content-Type', 'text/event-stream')
@@ -963,11 +1083,12 @@ app.get('/notifications/stream', async (req, res) => {
     res.setHeader('Connection', 'keep-alive')
     res.flushHeaders && res.flushHeaders()
 
-    const uid = s.uid
     const role = String(s.role || 'user').toLowerCase()
     let lastUnread = await notifications.unreadCount(uid, { role }).catch(() => 0)
+    if (closed) return
 
     const send = (event, data) => {
+        if (closed || res.destroyed || res.writableEnded) return
         res.write(`event: ${event}\n`)
         res.write(`data: ${JSON.stringify(data)}\n\n`)
     }
@@ -975,7 +1096,9 @@ app.get('/notifications/stream', async (req, res) => {
     send('hello', { ok: true })
     send('unread', { unread: lastUnread })
 
-    const interval = setInterval(async () => {
+    interval = setInterval(async () => {
+        if (closed || polling) return
+        polling = true
         try {
             const current = await notifications.unreadCount(uid, { role })
             if (current !== lastUnread) {
@@ -984,12 +1107,11 @@ app.get('/notifications/stream', async (req, res) => {
             }
         } catch {
             // ignore
+        } finally {
+            polling = false
         }
     }, 4000)
 
-    req.on('close', () => {
-        clearInterval(interval)
-    })
 })
 
 app.use(
@@ -1364,8 +1486,8 @@ function normalizeStatusServices(services, targets, opts = {}) {
 
 // Rate limit only API routes by default.
 const apiLimiter = rateLimit({
-  windowMs: Math.max(1000, Number(process.env.RATE_LIMIT_WINDOW_MS || 60_000)),
-  max: Math.max(1, Number(process.env.RATE_LIMIT_MAX || 600)),
+  windowMs: envInteger('RATE_LIMIT_WINDOW_MS', 60_000, 1000, 24 * 60 * 60_000),
+  max: envInteger('RATE_LIMIT_MAX', 600, 1, 1_000_000),
   standardHeaders: true,
   legacyHeaders: false,
   skip: (req) => !isApiPath(req.path),
@@ -1388,8 +1510,27 @@ function missingParam(res, name) {
     })
 }
 
+function invalidParam(res, name, message = 'invalido') {
+    return res.status(400).json({
+        status: false,
+        code: 400,
+        error: `Parametro "${name}" ${message}.`
+    })
+}
+
+function isValidExternalUrl(value) {
+    try {
+        const parsed = new URL(String(value || ''))
+        return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && !parsed.username && !parsed.password
+    } catch {
+        return false
+    }
+}
+
 app.use((req, res, next) => {
-console.log(chalk.bgHex('#FFFF99').hex('#333').bold(` Request Route: ${req.path} `));
+    if (String(process.env.REQUEST_LOGS || '') === '1') {
+        console.log(chalk.bgHex('#FFFF99').hex('#333').bold(` Request Route: ${req.path} `));
+    }
 
     if (isApiPath(req.path)) global.totalreq += 1
 
@@ -1477,17 +1618,38 @@ console.log(chalk.bgHex('#FFFF99').hex('#333').bold(` Request Route: ${req.path}
     next();
 });
 
+// Admission control runs before API-key lookups, billing and every route handler.
+// A bounded queue keeps bursts from exhausting PostgreSQL, RAM or child processes.
+const apiAdmission = loadController.middleware()
+app.use((req, res, next) => {
+    if (!isApiPath(req.path)) return next()
+    return apiAdmission(req, res, next)
+})
+
 const publicApiPaths = new Set(['/api/status'])
 
 // Throttle real-time usage updates (Socket.IO)
 const usageEmitState = new Map()
-const USAGE_EMIT_WINDOW_MS = Math.min(5000, Math.max(200, Number(process.env.BILLING_USAGE_PUSH_MS || 800)))
+const USAGE_EMIT_WINDOW_MS = envInteger('BILLING_USAGE_PUSH_MS', 800, 200, 5000)
+const USAGE_STATE_TTL_MS = envInteger('BILLING_USAGE_STATE_TTL_MS', 5 * 60_000, 10_000, 60 * 60_000)
+
+function scheduleUsageStateCleanup(uid, state) {
+    if (!state) return
+    if (state.gcTimer) clearTimeout(state.gcTimer)
+    state.gcTimer = setTimeout(() => {
+        const current = usageEmitState.get(uid)
+        if (current !== state) return
+        if (current.timer || current.pending) return scheduleUsageStateCleanup(uid, current)
+        usageEmitState.delete(uid)
+    }, USAGE_STATE_TTL_MS)
+    if (typeof state.gcTimer.unref === 'function') state.gcTimer.unref()
+}
 
 function emitBillingUsage(io, userId, payload) {
     if (!io || !userId) return
     const uid = String(userId)
     const now = Date.now()
-    const prev = usageEmitState.get(uid) || { last: 0, timer: null, pending: null }
+    const prev = usageEmitState.get(uid) || { last: 0, timer: null, gcTimer: null, pending: null }
 
     prev.pending = payload
 
@@ -1496,6 +1658,7 @@ function emitBillingUsage(io, userId, payload) {
         prev.last = now
         prev.pending = null
         usageEmitState.set(uid, prev)
+        scheduleUsageStateCleanup(uid, prev)
         io.to(`user:${uid}`).emit('billing:usage', payload)
         return
     }
@@ -1511,6 +1674,7 @@ function emitBillingUsage(io, userId, payload) {
                 cur.pending = null
                 cur.last = Date.now()
                 usageEmitState.set(uid, cur)
+                scheduleUsageStateCleanup(uid, cur)
                 if (p) io.to(`user:${uid}`).emit('billing:usage', p)
             } catch {
                 // ignore
@@ -1519,6 +1683,7 @@ function emitBillingUsage(io, userId, payload) {
     }
 
     usageEmitState.set(uid, prev)
+    scheduleUsageStateCleanup(uid, prev)
 }
 
 function extractApiKey(req) {
@@ -1532,9 +1697,11 @@ function extractApiKey(req) {
         if (m && m[2]) return String(m[2]).trim()
     }
 
-    // Back-compat: allow query key.
-    const q = req.query && (req.query.apikey || req.query.apiKey)
+    // Query param: necesario para clientes que no pueden enviar headers
+    // (p. ej. WhatsApp/Baileys descargando URLs raw de medios).
+    const q = req.query && (req.query.apikey || req.query.api_key || req.query.apiKey)
     if (typeof q === 'string' && q.trim()) return q.trim()
+
     return ''
 }
 
@@ -1558,7 +1725,7 @@ app.use(async (req, res, next) => {
     const rawKey = extractApiKey(req)
     let apiKey = null
     if (rawKey) {
-        apiKey = await apiKeys.findActiveKey(rawKey).catch(() => null)
+        apiKey = await apiKeys.findActiveKey(rawKey)
         if (!apiKey) {
             // If auth is disabled, ignore invalid keys instead of failing requests.
             if (!authDisabled) {
@@ -1596,6 +1763,8 @@ app.use(async (req, res, next) => {
     try {
         if (session && session.uid && String(session.uid) === actorUid && session.role) {
             actorRole = String(session.role).toLowerCase()
+        } else if (apiKey && apiKey.userRole) {
+            actorRole = String(apiKey.userRole).toLowerCase()
         } else {
             const rr = await query('SELECT role FROM users WHERE id = $1 LIMIT 1', [actorUid]).catch(() => null)
             actorRole = rr && rr.rowCount ? String(rr.rows[0].role || '').toLowerCase() : ''
@@ -1668,8 +1837,15 @@ app.use(async (req, res, next) => {
 
         return next()
     } catch (e) {
+        const candidateStatus = Number(e && (e.statusCode || e.status))
+        const status = Number.isInteger(candidateStatus) && candidateStatus >= 400 && candidateStatus <= 599
+            ? candidateStatus
+            : 500
+        if (e && e.retryAfterMs) {
+            res.setHeader('Retry-After', String(Math.max(1, Math.ceil(Number(e.retryAfterMs) / 1000))))
+        }
         const msg = e && e.message ? e.message : 'Internal Error'
-        return res.status(500).json({ status: false, code: 500, error: msg })
+        return res.status(status).json({ status: false, code: status, error: msg })
     }
 })
 
@@ -1677,6 +1853,18 @@ app.use(async (req, res, next) => {
 // Goal: make endpoints fail fast with 400 instead of crashing/returning null.
 app.use((req, res, next) => {
     if (!isApiPath(req.path)) return next()
+
+    const maxQueryChars = envInteger('API_QUERY_VALUE_MAX_CHARS', 8192, 128, 65_536)
+    for (const [name, rawValue] of Object.entries(req.query || {})) {
+        const values = Array.isArray(rawValue) ? rawValue : [rawValue]
+        if (values.some((value) => String(value == null ? '' : value).length > maxQueryChars)) {
+            return res.status(414).json({
+                status: false,
+                code: 414,
+                error: `Parametro "${name}" demasiado largo.`
+            })
+        }
+    }
 
     // Most endpoints are GET + query params.
     if (req.method !== 'GET') return next()
@@ -1687,9 +1875,11 @@ app.use((req, res, next) => {
     if (p.startsWith('/download/')) {
         if (p === '/download/playspotify') {
             if (!req.query.q) return missingParam(res, 'q')
+            if (String(req.query.q).length > 500) return invalidParam(res, 'q', 'demasiado largo')
             return next()
         }
         if (!req.query.url) return missingParam(res, 'url')
+        if (!isValidExternalUrl(req.query.url)) return invalidParam(res, 'url')
         return next()
     }
 
@@ -1697,13 +1887,16 @@ app.use((req, res, next) => {
     if (p.startsWith('/ai/')) {
         if (p === '/ai/deepseek') {
             if (!req.query.prompt) return missingParam(res, 'prompt')
+            if (String(req.query.prompt).length > 8000) return invalidParam(res, 'prompt', 'demasiado largo')
             return next()
         }
         if (p === '/ai/qwen-image' || p === '/ai/qwen-video') {
             if (!req.query.prompt) return missingParam(res, 'prompt')
+            if (String(req.query.prompt).length > 8000) return invalidParam(res, 'prompt', 'demasiado largo')
             return next()
         }
         if (!req.query.text) return missingParam(res, 'text')
+        if (String(req.query.text).length > 8000) return invalidParam(res, 'text', 'demasiado largo')
         if (p === '/ai/hydromind' && !req.query.model) return missingParam(res, 'model')
         return next()
     }
@@ -1730,6 +1923,7 @@ app.use((req, res, next) => {
     // Search
     if (p.startsWith('/search/')) {
         if (!req.query.q) return missingParam(res, 'q')
+        if (String(req.query.q).length > 500) return invalidParam(res, 'q', 'demasiado largo')
         return next()
     }
 
@@ -1744,6 +1938,7 @@ app.use((req, res, next) => {
             return next()
         }
         if (!req.query.user) return missingParam(res, 'user')
+        if (String(req.query.user).length > 200) return invalidParam(res, 'user', 'demasiado largo')
         return next()
     }
 
@@ -1754,6 +1949,11 @@ app.use((req, res, next) => {
     if (p === '/tools/txt2qr' && !req.query.text) return missingParam(res, 'text')
     if (p === '/tools/saveweb2zip' && !req.query.url) return missingParam(res, 'url')
     if (p === '/tools/stockgag' && !req.query.text) return missingParam(res, 'text')
+
+    if (p.startsWith('/imagecreator/')) {
+        if (!req.query.text) return missingParam(res, 'text')
+        if (String(req.query.text).length > 1000) return invalidParam(res, 'text', 'demasiado largo')
+    }
 
     return next()
 })
@@ -1835,36 +2035,167 @@ app.use((req, res, next) => {
 });
 
 app.use((err, req, res, next) => {
-    console.error(err.stack);
+    const expectedCapacityError = !!(err && err.statusCode === 503 && /^BULKHEAD_/.test(String(err.code || '')))
+    const expectedAbort = !!(err && (err.name === 'AbortError' || err.code === 'ABORT_ERR'))
+    if (!expectedCapacityError && !expectedAbort) {
+        console.error(err && err.stack ? err.stack : err);
+    }
+    if (res.headersSent) return next(err)
+    const candidateStatus = Number(err && (err.statusCode || err.status))
+    const statusCode = Number.isInteger(candidateStatus) && candidateStatus >= 400 && candidateStatus <= 599
+        ? candidateStatus
+        : 500
+    if (err && err.retryAfterMs) {
+        res.setHeader('Retry-After', String(Math.max(1, Math.ceil(Number(err.retryAfterMs) / 1000))))
+    }
     if (isApiPath(req.path)) {
-        return res.status(500).json({
+        return res.status(statusCode).json({
             status: false,
-            code: 500,
+            code: statusCode,
             error: err && err.message ? err.message : 'Internal Error',
             path: req.path
         });
     }
-    res.status(500).sendFile(process.cwd() + "/api-page/500.html");
+    res.status(statusCode).sendFile(process.cwd() + "/api-page/500.html");
 });
 
-process.on('uncaughtException', (err) => {
-    console.error('uncaughtException:', err);
-});
-
-process.on('unhandledRejection', (reason) => {
-    console.error('unhandledRejection:', reason);
-});
+function configureHttpServer(server) {
+    server.requestTimeout = envInteger('HTTP_REQUEST_TIMEOUT_MS', 120_000, 1000, 30 * 60_000)
+    server.headersTimeout = Math.min(
+        server.requestTimeout,
+        envInteger('HTTP_HEADERS_TIMEOUT_MS', 15_000, 1000, 120_000)
+    )
+    server.keepAliveTimeout = envInteger('HTTP_KEEP_ALIVE_TIMEOUT_MS', 5000, 1000, 120_000)
+    if ('keepAliveTimeoutBuffer' in server) {
+        server.keepAliveTimeoutBuffer = envInteger('HTTP_KEEP_ALIVE_BUFFER_MS', 1000, 0, 30_000)
+    }
+    server.maxRequestsPerSocket = envInteger('HTTP_MAX_REQUESTS_PER_SOCKET', 1000, 1, 1_000_000)
+    server.maxHeadersCount = envInteger('HTTP_MAX_HEADERS_COUNT', 100, 10, 2000)
+    server.setTimeout(envInteger('HTTP_SOCKET_IDLE_TIMEOUT_MS', 11 * 60_000, 10_000, 30 * 60_000))
+    return server
+}
 
 if (require.main === module) {
-    const server = http.createServer(app)
+    const server = configureHttpServer(http.createServer(app))
+    const socketMaxTotal = envInteger('SOCKET_MAX_CONNECTIONS', 1000, 1, 100_000)
+    const socketMaxPerUser = envInteger('SOCKET_MAX_CONNECTIONS_PER_USER', 5, 1, 1000)
+    const socketHandshakeWindowMs = envInteger('SOCKET_HANDSHAKE_WINDOW_MS', 10_000, 1000, 60 * 60_000)
+    const socketHandshakeMax = envInteger('SOCKET_HANDSHAKE_MAX_PER_IP', 60, 1, 100_000)
+    const socketHandshakeBucketMax = envInteger('SOCKET_HANDSHAKE_BUCKETS_MAX', 10_000, 100, 1_000_000)
+    const socketHandshakeBuckets = new Map()
+
+    function allowSocketRequest(req, callback) {
+        try {
+            const session = getSessionFromCookieHeader(req.headers.cookie || '')
+            if (!session || !session.uid) return callback('Unauthorized', false)
+
+            const forwarded = String(req.headers['x-real-ip'] || '').trim()
+            const ip = forwarded || String((req.socket && req.socket.remoteAddress) || 'unknown')
+            const now = Date.now()
+            let bucket = socketHandshakeBuckets.get(ip)
+            if (!bucket || now - bucket.startedAt >= socketHandshakeWindowMs) {
+                if (!socketHandshakeBuckets.has(ip) && socketHandshakeBuckets.size >= socketHandshakeBucketMax) {
+                    const oldest = socketHandshakeBuckets.keys().next().value
+                    if (typeof oldest !== 'undefined') socketHandshakeBuckets.delete(oldest)
+                }
+                bucket = { startedAt: now, count: 0 }
+                socketHandshakeBuckets.set(ip, bucket)
+            }
+            bucket.count += 1
+            if (bucket.count > socketHandshakeMax) return callback('Too Many Requests', false)
+            return callback(null, true)
+        } catch {
+            return callback('Unauthorized', false)
+        }
+    }
+
     const io = new SocketIOServer(server, {
+        connectTimeout: envInteger('SOCKET_CONNECT_TIMEOUT_MS', 10_000, 1000, 120_000),
+        maxHttpBufferSize: envInteger('SOCKET_MAX_BUFFER_BYTES', 1024 * 1024, 1024, 10 * 1024 * 1024),
+        pingInterval: envInteger('SOCKET_PING_INTERVAL_MS', 25_000, 5000, 120_000),
+        pingTimeout: envInteger('SOCKET_PING_TIMEOUT_MS', 20_000, 5000, 120_000),
+        allowRequest: allowSocketRequest,
         cors: {
-            origin: true,
+            origin: (origin, cb) => {
+                if (!origin || _corsOrigins.includes(origin)) return cb(null, true)
+                cb(new Error('CORS'))
+            },
             credentials: true
         }
     })
 
     app.locals.io = io
+    app.locals.httpServer = server
+
+    const socketConnectionsByUser = new Map()
+    let socketConnectionTotal = 0
+
+    let monitorRuntime = null
+    let shutdownPromise = null
+    let shuttingDown = false
+
+    async function closeOcrWorker() {
+        const worker = global.__tesseractWorker
+        global.__tesseractWorker = null
+        global.__tesseractWorkerInit = null
+        if (worker && typeof worker.terminate === 'function') {
+            await worker.terminate().catch(() => {})
+        }
+    }
+
+    function shutdown(reason, exitCode = 0) {
+        if (shutdownPromise) return shutdownPromise
+        shuttingDown = true
+
+        shutdownPromise = (async () => {
+            const graceMs = envInteger('SHUTDOWN_GRACE_MS', 30_000, 1000, 10 * 60_000)
+            console.log(`[shutdown] ${reason}; draining for up to ${graceMs}ms`)
+            loadController.stopAccepting()
+
+            try { if (monitorRuntime && typeof monitorRuntime.stop === 'function') monitorRuntime.stop() } catch {}
+            try { closeYtDlp({ killActive: false }) } catch {}
+            try { closeUpstream({ killActive: false }) } catch {}
+            try { closeSpotifyDirect({ killActive: false }) } catch {}
+            try { server.closeIdleConnections && server.closeIdleConnections() } catch {}
+
+            const forceTimer = setTimeout(() => {
+                try { closeYtDlp({ killActive: true }) } catch {}
+                try { closeUpstream({ killActive: true }) } catch {}
+                try { closeSpotifyDirect({ killActive: true }) } catch {}
+                try { server.closeAllConnections && server.closeAllConnections() } catch {}
+            }, graceMs)
+            if (typeof forceTimer.unref === 'function') forceTimer.unref()
+
+            await Promise.allSettled([
+                new Promise((resolve) => {
+                    try { server.close(resolve) } catch { resolve() }
+                }),
+                new Promise((resolve) => {
+                    try { io.close(resolve) } catch { resolve() }
+                })
+            ])
+            clearTimeout(forceTimer)
+
+            await Promise.allSettled([closeOcrWorker(), closePool()])
+            process.exitCode = exitCode
+        })().catch((error) => {
+            console.error('[shutdown] failed:', error && error.stack ? error.stack : error)
+            process.exitCode = 1
+        })
+
+        return shutdownPromise
+    }
+
+    process.once('SIGTERM', () => { shutdown('SIGTERM', 0) })
+    process.once('SIGINT', () => { shutdown('SIGINT', 0) })
+    process.once('uncaughtException', (error) => {
+        console.error('uncaughtException:', error && error.stack ? error.stack : error)
+        shutdown('uncaughtException', 1)
+    })
+    process.once('unhandledRejection', (reason) => {
+        console.error('unhandledRejection:', reason)
+        shutdown('unhandledRejection', 1)
+    })
 
     io.use((socket, next) => {
         try {
@@ -1881,17 +2212,34 @@ if (require.main === module) {
         const s = socket.data && socket.data.session ? socket.data.session : null
         if (!s || !s.uid) return socket.disconnect(true)
 
+        const uid = String(s.uid)
+        const currentForUser = Number(socketConnectionsByUser.get(uid) || 0)
+        if (socketConnectionTotal >= socketMaxTotal || currentForUser >= socketMaxPerUser) {
+            return socket.disconnect(true)
+        }
+
+        socketConnectionTotal += 1
+        socketConnectionsByUser.set(uid, currentForUser + 1)
+        socket.once('disconnect', () => {
+            socketConnectionTotal = Math.max(0, socketConnectionTotal - 1)
+            const remaining = Math.max(0, Number(socketConnectionsByUser.get(uid) || 0) - 1)
+            if (remaining === 0) socketConnectionsByUser.delete(uid)
+            else socketConnectionsByUser.set(uid, remaining)
+        })
+
         const role = String(s.role || 'user').toLowerCase()
         socket.join('global')
-        socket.join(`user:${s.uid}`)
+        socket.join(`user:${uid}`)
         socket.join(`role:${role}`)
     })
 
-    server.listen(PORT, async () => {
-        console.log(chalk.bgHex('#90EE90').hex('#333').bold(` Server is running on port ${PORT} `));
+    server.listen(PORT, HOST, async () => {
+        console.log(chalk.bgHex('#90EE90').hex('#333').bold(` Server is running on ${HOST}:${PORT} `));
+
+        if (shuttingDown) return
 
         const baseUrl = resolveMonitorBaseUrl()
-        await monitor
+        const startedMonitor = await monitor
             .startMonitor({
                 baseUrl,
                 emitUpdate: (payload) => {
@@ -1927,8 +2275,21 @@ if (require.main === module) {
             })
             .catch((e) => {
                 console.error('[monitor] start failed:', e && e.message ? e.message : e)
+                return null
             })
+
+        // A signal can arrive while startMonitor awaits its initial DB/fetch tick.
+        // Do not install a new interval after shutdown has already begun.
+        if (shuttingDown) {
+            try {
+                if (startedMonitor && typeof startedMonitor.stop === 'function') startedMonitor.stop()
+            } catch {}
+            return
+        }
+        monitorRuntime = startedMonitor
     });
 }
 
 module.exports = app;
+module.exports.configureHttpServer = configureHttpServer
+module.exports.loadController = loadController

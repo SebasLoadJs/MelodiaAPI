@@ -1,11 +1,11 @@
 'use strict'
 
-const { searchGifs } = require('../../lib/gifSearchProvider')
+const { searchGifs: searchGifProvider } = require('../../lib/gifSearchProvider')
 
 module.exports = function (app) {
-  async function searchGifs(req, res) {
+  async function handleGifSearch(req, res) {
     try {
-      const result = await searchGifs(req.query.q)
+      const result = await searchGifProvider(req.query.q)
       if (!result.length) return res.status(404).json({ status: false, code: 404, error: 'No se encontraron GIFs.' })
       return res.json({ status: true, result })
     } catch (error) {
@@ -13,5 +13,5 @@ module.exports = function (app) {
     }
   }
 
-  app.get('/search/tenor', searchGifs)
+  app.get('/search/tenor', handleGifSearch)
 }

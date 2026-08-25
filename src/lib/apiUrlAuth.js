@@ -1,7 +1,7 @@
 function extractRequestApiKey(req) {
   if (!req) return ''
 
-  const queryKey = req.query && (req.query.apikey || req.query.apiKey)
+  const queryKey = req.query && (req.query.apikey || req.query.api_key || req.query.apiKey)
   if (typeof queryKey === 'string' && queryKey.trim()) return queryKey.trim()
 
   const headerKey = req.headers && (req.headers['x-api-key'] || req.headers['x-apikey'])

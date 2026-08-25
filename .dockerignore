@@ -1,0 +1,7 @@
+node_modules
+.git
+.venv-zotify
+data
+.env
+*.log
+npm-debug.log*

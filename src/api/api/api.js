@@ -1,5 +1,10 @@
 module.exports = function (app) {
 
+const { poolStats } = require('../../lib/db')
+const { getYtDlpStats } = require('../../lib/ytdlp')
+const { getUpstreamStats } = require('../../lib/upstream')
+const { getProviderStats } = require('../../lib/providerChain')
+
 function normalizeBaseUrl(value, fallbackProtocol = 'https') {
     const raw = String(value || '').trim()
     if (!raw) return ''
@@ -63,6 +68,11 @@ function listRoutes() {
 app.get('/api/status', async (req, res) => {
         try {
             const baseUrl = resolvePublicBaseUrl(req)
+            const controller = req.app && req.app.locals ? req.app.locals.loadController : null
+            const load = controller && typeof controller.snapshot === 'function'
+                ? controller.snapshot()
+                : null
+            const memory = process.memoryUsage()
             res.status(200).json({
                 status: true,
                 result: {
@@ -71,7 +81,26 @@ app.get('/api/status', async (req, res) => {
                 totalfitur: `${listRoutes()}`, 
                 runtime: runtime(process.uptime()), 
                 domain: req.hostname,
-                baseUrl
+                baseUrl,
+                load: load ? {
+                    ready: load.ready,
+                    accepting: load.accepting,
+                    active: load.active,
+                    queued: load.queued,
+                    capacity: load.maxActive,
+                    groups: load.groups,
+                    totals: load.totals
+                } : null,
+                resources: {
+                    database: poolStats(),
+                    ytdlp: getYtDlpStats(),
+                    media: getUpstreamStats(),
+                    providers: getProviderStats(),
+                    memoryMb: {
+                        rss: Math.round(memory.rss / 1024 / 1024),
+                        heapUsed: Math.round(memory.heapUsed / 1024 / 1024)
+                    }
+                }
                 }
             });
         } catch (error) {

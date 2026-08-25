@@ -1,6 +1,32 @@
+const { Bulkhead, BulkheadError } = require('../../lib/bulkhead')
+
+const ocrBulkhead = new Bulkhead({
+    name: 'ocr',
+    concurrency: 1,
+    maxQueue: Number(process.env.OCR_MAX_QUEUE || 4),
+    queueTimeoutMs: Number(process.env.OCR_QUEUE_TIMEOUT_MS || 5000),
+    retryAfterMs: Number(process.env.OCR_RETRY_AFTER_MS || 2000)
+})
+const parsedOcrMaxBytes = Number(process.env.OCR_MAX_BYTES)
+const OCR_MAX_BYTES = Number.isFinite(parsedOcrMaxBytes)
+    ? Math.min(64 * 1024 * 1024, Math.max(1024 * 1024, Math.floor(parsedOcrMaxBytes)))
+    : 8 * 1024 * 1024
+
+function detectSupportedImage(buffer) {
+    if (!Buffer.isBuffer(buffer) || buffer.length < 12) return null
+    if (buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png'
+    if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return 'image/jpeg'
+    const firstSix = buffer.subarray(0, 6).toString('ascii')
+    if (firstSix === 'GIF87a' || firstSix === 'GIF89a') return 'image/gif'
+    if (buffer[0] === 0x42 && buffer[1] === 0x4d) return 'image/bmp'
+    if (buffer.subarray(0, 4).toString('ascii') === 'RIFF' && buffer.subarray(8, 12).toString('ascii') === 'WEBP') return 'image/webp'
+    return null
+}
+
 module.exports = function(app) {
 app.get('/tools/ocr', async (req, res) => {
        const { url } = req.query
+        let release = null
         try {
             if (!url) {
                 return res.status(400).json({
@@ -9,28 +35,39 @@ app.get('/tools/ocr', async (req, res) => {
                 })
             }
             const { createWorker } = require('tesseract.js')
-            const { fromBuffer } = require('file-type')
+
+            release = await ocrBulkhead.acquire({ signal: req.abortSignal })
 
             global.__tesseractWorker = global.__tesseractWorker || null
             global.__tesseractWorkerInit = global.__tesseractWorkerInit || null
 
             if (!global.__tesseractWorkerInit) {
                 global.__tesseractWorkerInit = (async () => {
-                    const worker = await createWorker('eng')
-                    global.__tesseractWorker = worker
-                    return worker
+                    try {
+                        const worker = await createWorker('eng')
+                        global.__tesseractWorker = worker
+                        return worker
+                    } catch (error) {
+                        global.__tesseractWorker = null
+                        global.__tesseractWorkerInit = null
+                        throw error
+                    }
                 })()
             }
 
             const worker = await global.__tesseractWorkerInit
 
             // Use shared fetch util to apply timeouts/limits and SSRF protections.
-            const data = await getBuffer(url, { timeout: 20000 })
+            const data = await getBuffer(url, {
+                timeout: 20000,
+                maxContentLength: OCR_MAX_BYTES,
+                maxBodyLength: OCR_MAX_BYTES,
+                signal: req.abortSignal
+            })
             const buffer = Buffer.isBuffer(data) ? data : Buffer.from(data)
 
-            const ft = await fromBuffer(buffer).catch(() => null)
-            const ok = ft && ['image/png', 'image/jpeg', 'image/webp', 'image/bmp', 'image/gif'].includes(ft.mime)
-            if (!ok) {
+            const mime = detectSupportedImage(buffer)
+            if (!mime) {
                 return res.status(415).json({
                     status: false,
                     error: 'Formato de imagen no soportado. Use PNG/JPG/WEBP/BMP/GIF.'
@@ -45,10 +82,18 @@ app.get('/tools/ocr', async (req, res) => {
                 result: text
             })
         } catch (error) {
-            return res.status(500).json({
+            if (req.abortSignal && req.abortSignal.aborted) return
+            if (error instanceof BulkheadError && error.retryAfterMs) {
+                res.setHeader('Retry-After', String(Math.max(1, Math.ceil(error.retryAfterMs / 1000))))
+            }
+            const status = error instanceof BulkheadError ? 503 : 500
+            return res.status(status).json({
                 status: false,
+                code: status,
                 error: error.message
             })
+        } finally {
+            if (release) release()
         }
 });
 }

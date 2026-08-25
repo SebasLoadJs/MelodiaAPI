@@ -1,6 +1,9 @@
 'use strict'
 
 const axios = require('axios')
+const { createProviderChain } = require('./providerChain')
+
+const booruChain = createProviderChain({ name: 'booru-search', timeoutMs: 13_000, cacheTtlMs: 3 * 60_000, validate: value => Array.isArray(value) && value.length > 0 })
 
 function normalizePosts(items) {
   return (Array.isArray(items) ? items : []).map((post, index) => {
@@ -24,14 +27,12 @@ async function searchBooru(query, options = {}) {
     ['https://safebooru.org/index.php', { page: 'dapi', s: 'post', q: 'index', json: 1, limit: 50, tags: query }],
     ['https://danbooru.donmai.us/posts.json', { limit: 50, tags: `${query} rating:general` }]
   ]
-  for (const [url, params] of sources) {
-    try {
+  const providers = sources.map(([url, params], index) => ({ name: `booru-${adult ? 'adult' : 'safe'}-${index + 1}`, run: async () => {
       const response = await http.get(url, { timeout: 12_000, params, headers: { Accept: 'application/json', 'User-Agent': 'MelodiaAPI/1.0' } })
-      const result = normalizePosts(response.data?.post || response.data?.data || response.data)
-      if (result.length) return result
-    } catch {}
-  }
-  return []
+      return normalizePosts(response.data?.post || response.data?.data || response.data)
+  } }))
+  const result = await booruChain.run(providers, { cacheKey: `${adult}:${String(query).trim().toLowerCase()}`, cache: !options.http })
+  return result.value || []
 }
 
 module.exports = { normalizePosts, searchBooru }

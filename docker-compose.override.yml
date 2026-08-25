@@ -1,0 +1,5 @@
+services:
+  melodiaapi:
+    labels:
+      com.docker.compose.oneoff: "False"
+      com.docker.compose.config-hash: "managed-by-podman-compose"
