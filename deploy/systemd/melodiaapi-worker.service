@@ -1,0 +1,26 @@
+[Unit]
+Description=MelodiaAPI background worker
+After=network-online.target melodiaapi-redis.service melodiaapi.service
+Requires=melodiaapi-redis.service
+[Service]
+Type=simple
+User=melodiaworker
+Group=melodiaworker
+WorkingDirectory=/home/melodia-audit
+EnvironmentFile=/home/MelodiaAPI-runtime/worker.env
+ExecStart=/usr/bin/node scripts/worker.js
+Restart=always
+RestartSec=3
+TimeoutStopSec=90
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/MelodiaAPI/data/job-files /home/MelodiaAPI/data/tesseract
+PrivateTmp=true
+RuntimeDirectory=melodia-worker
+RuntimeDirectoryMode=0700
+Environment=XDG_CONFIG_HOME=/run/melodia-worker/config
+Environment=XDG_CACHE_HOME=/run/melodia-worker/cache
+MemoryMax=1536M
+[Install]
+WantedBy=multi-user.target

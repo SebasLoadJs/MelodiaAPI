@@ -1,0 +1,17 @@
+[Unit]
+Description=MelodiaAPI private Redis
+After=network.target
+[Service]
+Type=simple
+User=melodiaworker
+Group=melodiaworker
+ExecStart=/usr/bin/redis-server /home/MelodiaAPI-runtime/redis/redis.conf
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/MelodiaAPI-runtime/redis
+PrivateTmp=true
+[Install]
+WantedBy=multi-user.target

@@ -37,10 +37,17 @@ Nunca: claves en Git/logs/URLs, reducción de pruebas, desactivar TLS, sustituir
 
 ## Lista de tareas y aceptación
 
-- [ ] runtime: convertir audio con binario disponible, cancelar providers al vencer deadline; tests de reproducción y descarga real.
-- [ ] media-security: firma expira y se liga a ruta/query/identidad; clave revocada rechaza URLs; tests de abuso.
-- [ ] usage: ni inválidos ni 429 ni upstream fallido consumen; carrera no excede cuota; informe de consumo/métricas.
-- [ ] developer-platform: contrato /v1 uniforme, OpenAPI verificable, SDK instalable localmente, proyectos y permisos aislados; portal funcional.
-- [ ] jobs: límites compartidos entre procesos, jobs aislados y bounded retention; workers drenan y archivos caducan; integración Redis.
-- [ ] payments: firma real Stripe, duplicados y desorden inocuos, checkout solo precios del servidor, conciliación y pruebas.
-- [ ] cierre: suite completa, audit npm, carga, README/despliegue/rollback y informe punto por punto.
+- [x] runtime: convertir audio con binario disponible, cancelar providers al vencer deadline; tests de reproducción y descarga real.
+- [x] media-security: firma expira y se liga a ruta/query/identidad; clave revocada rechaza URLs; tests de abuso.
+- [x] usage: ni inválidos ni 429 ni upstream fallido consumen; carrera no excede cuota; informe de consumo/métricas.
+- [x] developer-platform: contrato /v1 uniforme, OpenAPI verificable, SDK instalable localmente, proyectos y permisos aislados; portal funcional.
+- [x] jobs: límites compartidos entre procesos, jobs aislados y bounded retention; workers drenan y archivos caducan; integración Redis.
+- [x] payments: firma real Stripe, duplicados y desorden inocuos, checkout solo precios del servidor, conciliación y pruebas.
+- [x] cierre: suite completa, audit npm, carga, README/despliegue/rollback y informe punto por punto.
+
+Cierre técnico el2026-10-12:104 unitarias y56 integraciones; npm audit0.
+CI aprobado en https://github.com/melodiabl/MelodiaAPI/actions/runs/38183970072.
+Producción: migraciones aplicadas, API/Redis/worker activos, MP3 real con clave de Oguri,
+captura/OCR/TTS/audio completados en worker, sin reservas pendientes del sondeo.
+Stripe implementado y probado; activación comercial pendiente de credenciales/precios.
+SDK empaquetado localmente; Python y publicación npm corresponden a una fase posterior.

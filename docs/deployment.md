@@ -49,3 +49,34 @@ Las colas y resultados privados sobreviven al reinicio; un lease caduca45s tras 
 El workflow verify.yml ejecuta sintaxis, tests, integración y audit. El secreto
 MELODIA_CI_POSTGRES_PASSWORD es exclusivo de la base efímera melodia_audit del runner;
 nunca utiliza credenciales de producción.
+
+## Instalación actual (2026-10-12)
+
+El servicio API conserva su unidad original y carga el override audit.conf,
+con WorkingDirectory=/home/melodia-audit. data es un enlace al directorio original
+/home/MelodiaAPI/data para conservar sesiones y la firma de enlaces. Las plantillas
+en deploy/systemd reproducen API, worker y Redis; deben adaptarse si cambian las rutas.
+
+Configuración privada: /home/MelodiaAPI-runtime/api.env y worker.env, permisos0600.
+El worker recibe solo las variables necesarias de conexión y runtime. Redis escucha
+en127.0.0.1:6393, exige contraseña aleatoria, usa AOF y noeviction. Chromium reside
+en /home/MelodiaAPI-runtime/chromium; RuntimeDirectory y XDG_CONFIG_HOME/XDG_CACHE_HOME
+permiten crear su caché con ProtectHome=read-only. Los únicos directorios permanentes
+escribibles por el worker son job-files y tesseract dentro de data.
+
+Backup verificado antes de migrar:
+/home/MelodiaAPI-backups/audit-2026-10-11T23-08-34-482Z.
+
+Rollback de código para esta instalación:
+
+```sh
+sudo systemctl stop melodiaapi-worker.service
+sudo mv /etc/systemd/system/melodiaapi.service.d/audit.conf /home/MelodiaAPI-runtime/audit.conf.disabled
+sudo systemctl daemon-reload
+sudo systemctl restart melodiaapi.service
+curl --fail http://127.0.0.1:4000/healthz
+```
+
+La unidad original vuelve a /home/MelodiaAPI y al código04cba7e. Las migraciones
+aditivas y los datos se conservan. Para recuperar la versión auditada, devolver el
+override a su ubicación, recargar systemd y reiniciar API y worker.
