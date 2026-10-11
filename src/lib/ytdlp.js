@@ -196,7 +196,6 @@ function youtubeExtractorArgs() {
   return [
     '--extractor-args', 'youtube:player_client=web,default',
     '--no-cache-dir',
-    '--no-check-certificates',
     '--socket-timeout', '30',
     '--retries', '2',
     // Forzar IPv4: googlevideo bloquea IPv6 desde el VPS
