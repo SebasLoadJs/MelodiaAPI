@@ -6,18 +6,28 @@
   "type": "commonjs",
   "scripts": {
     "start": "node --no-deprecation index.js",
-    "check": "node --check index.js && node --check src/lib/loadControl.js && node --check src/lib/bulkhead.js && node --check src/lib/upstream.js && node --check src/lib/ytdlp.js",
+    "check": "node scripts/check-syntax.js",
     "test": "node --test",
     "test:load": "node scripts/load-burst.js",
     "migrate": "node scripts/migrate.js",
-    "import:json": "node scripts/import-json.js"
+    "import:json": "node scripts/import-json.js",
+    "test:integration": "node --test integration/*.check.cjs",
+    "worker": "node scripts/worker.js",
+    "billing:reconcile": "node scripts/reconcile-billing.js",
+    "dev": "node --watch index.js"
   },
   "author": "Melodia",
   "license": "MIT",
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1149.0",
     "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "@opentelemetry/api": "^1.9.1",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.223.0",
+    "@opentelemetry/sdk-trace-node": "^2.12.0",
+    "@scalar/express-api-reference": "^0.10.28",
     "async-g-i-s": "^1.5.5",
     "axios": "^1.18.1",
+    "bullmq": "^6.3.12",
     "chalk": "^4.1.2",
     "cheerio": "^1.0.0",
     "cors": "^2.8.5",
@@ -27,23 +37,31 @@
     "form-data": "^4.0.6",
     "groq-sdk": "^0.9.1",
     "helmet": "^8.1.0",
-    "jimp": "^0.16.1",
+    "ioredis": "^6.0.0",
+    "jimp": "^1.6.1",
     "moment-timezone": "^0.5.34",
     "multer": "^2.2.0",
     "node-fetch": "^2.6.1",
     "node-upload-images": "^1.0.1",
-    "nodemailer": "^9.0.3",
+    "nodemailer": "^10.1.0",
     "pg": "^8.16.3",
     "pino-http": "^10.5.0",
-    "puppeteer-core": "^24.38.0",
+    "puppeteer-core": "^25.13.0",
     "qrcode": "^1.5.4",
     "qs": "^6.15.3",
+    "rate-limit-redis": "^4.3.1",
     "socket.io": "^4.8.3",
+    "stripe": "^23.0.0",
     "tesseract.js": "^7.0.0",
     "yt-search": "^2.12.1",
     "zod": "^3.25.76"
   },
-  "devDependencies": {
-    "nodemon": "^3.1.7"
+  "overrides": {
+    "redstar": {
+      "minimatch": "^3.1.5"
+    }
+  },
+  "engines": {
+    "node": ">=22.12.0"
   }
 }

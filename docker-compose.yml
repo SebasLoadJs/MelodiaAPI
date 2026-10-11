@@ -14,7 +14,7 @@ services:
     environment:
       PORT: "4000"
       YTDLP_BIN: /usr/local/bin/yt-dlp
-      YTDLP_EXTRA_ARGS: --force-ipv4
+      YTDLP_IP_FAMILY: "4"
     volumes:
       # Estado persistente (auth_secret.txt) y el .env viven en el host.
       - ./data:/home/MelodiaAPI/data

@@ -1,0 +1,18 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const express = require('express')
+const http = require('node:http')
+const { Jimp } = require('jimp')
+
+test('certificate image remains a valid PNG after the secure Jimp upgrade', async t => {
+  const app = express()
+  require('../src/api/imagecreator/sertifikat-tolol')(app)
+  const server = http.createServer(app)
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => new Promise(resolve => server.close(resolve)))
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/imagecreator/sertifkat-tolol?text=Prueba`)
+  assert.equal(response.status, 200)
+  const image = await Jimp.read(Buffer.from(await response.arrayBuffer()))
+  assert.equal(image.width, 1000)
+  assert.equal(image.height, 650)
+})
