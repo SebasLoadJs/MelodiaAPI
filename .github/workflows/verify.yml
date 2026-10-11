@@ -1,0 +1,36 @@
+name: Verify MelodiaAPI
+on:
+  push:
+  pull_request:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ${{ secrets.MELODIA_CI_POSTGRES_PASSWORD }}
+          POSTGRES_DB: melodia_audit
+        ports: ['5548:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d melodia_audit"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6388:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run test:integration
+      - run: npm audit --audit-level=moderate
+    env:
+      TEST_DATABASE_URL: ${{ format('postgres://postgres:{0}@127.0.0.1:5548/melodia_audit', secrets.MELODIA_CI_POSTGRES_PASSWORD) }}
