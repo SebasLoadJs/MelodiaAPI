@@ -34,7 +34,8 @@ function buildSelfApiUrl(req, pathname, params = {}) {
     path: url.pathname,
     query: Object.fromEntries(url.searchParams),
     userId: actor.userId || null,
-    apiKeyId: actor.apiKeyId || null
+    apiKeyId: actor.apiKeyId || null,
+    mediaVersion: actor.mediaVersion
   }))
 
   return url.toString()

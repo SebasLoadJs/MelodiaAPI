@@ -9,10 +9,12 @@ async function authorizeMedia(req, { signer = getMediaSigner(), findKey, findUse
   if (['/download/ytdl', '/download/ytmp3', '/download/ytmp4'].includes(req.path) && req.query.raw !== '1') return null
   const claims = signer.verify(token, { path: req.path, query: req.query })
   if (!claims) return null
-  if (!claims.userId) return process.env.API_AUTH_MODE === 'off' ? { userId: null, apiKeyId: null } : null
+  if (!claims.userId) return ['off', 'disabled', '0', 'false', 'optional'].includes(String(process.env.API_AUTH_MODE || 'required').trim().toLowerCase()) ? { userId: null, apiKeyId: null } : null
   if (claims.apiKeyId) {
     const key = await findKey(claims.apiKeyId)
     if (!key || key.userId !== claims.userId) return null
+    if ((claims.mediaVersion || 0) !== (key.mediaVersion || 0)) return null
+    if (!require('./apiKeys').canAccess(key.scopes || ['*'], req.path)) return null
     return { ...key, apiKeyId: key.id }
   }
   const user = await findUser(claims.userId)

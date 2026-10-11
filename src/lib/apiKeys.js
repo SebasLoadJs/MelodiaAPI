@@ -127,19 +127,25 @@ async function createKey(userId, input) {
       : { label: input }
 
   const label = clampLabel(opts.label)
+  const projectId = opts.projectId || null
+  const scopes = validateScopes(opts.scopes)
+  if (projectId) {
+    const project = await query('SELECT id FROM api_projects WHERE id=$1 AND user_id=$2 AND archived_at IS NULL', [projectId, uid])
+    if (!project.rowCount) throw Object.assign(new Error('Proyecto no encontrado'), { statusCode: 404 })
+  }
   const customKey = opts.customKey ? normalizeKeyString(opts.customKey) : ''
   const secret = customKey
     ? validateKeyString(customKey)
     : generateSecret(opts.length)
   const h = hashKey(secret)
-  const prefix = secret.slice(0, 12)
+  const prefix = secret.slice(0, 4)
   const id = randomId()
 
   try {
     await query(
-      `INSERT INTO api_keys (id, user_id, label, key_prefix, key_hash, created_at, last_used_at, revoked_at)
-       VALUES ($1,$2,$3,$4,$5,$6,NULL,NULL)`,
-      [id, uid, label, prefix, h, nowIso()]
+      `INSERT INTO api_keys (id, user_id, label, key_prefix, key_hash, created_at, last_used_at, revoked_at, project_id, scopes)
+       VALUES ($1,$2,$3,$4,$5,$6,NULL,NULL,$7,$8)`,
+      [id, uid, label, prefix, h, nowIso(), projectId, scopes]
     )
   } catch (e) {
     // Unique violation.
@@ -172,7 +178,7 @@ async function listKeys(userId) {
   const r = ms
     ? await query(
         `SELECT k.id, k.label, k.key_prefix, k.created_at, k.last_used_at, k.revoked_at,
-                COALESCE(umk.count, 0)::int AS month_used
+                COALESCE(umk.count, 0)::int AS month_used, k.project_id, k.scopes
            FROM api_keys k
            LEFT JOIN api_usage_monthly_key umk
              ON umk.api_key_id = k.id
@@ -183,7 +189,7 @@ async function listKeys(userId) {
         [uid, ms]
       )
     : await query(
-        `SELECT id, label, key_prefix, created_at, last_used_at, revoked_at
+        `SELECT id, label, key_prefix, created_at, last_used_at, revoked_at, project_id, scopes
            FROM api_keys
           WHERE user_id = $1
           ORDER BY created_at DESC`,
@@ -192,6 +198,8 @@ async function listKeys(userId) {
 
   return r.rows.map((k) => ({
     id: String(k.id),
+    projectId: k.project_id || null,
+    scopes: k.scopes || ['*'],
     label: k.label ? String(k.label) : null,
     prefix: String(k.key_prefix),
     createdAt: k.created_at ? new Date(k.created_at).toISOString() : null,
@@ -226,7 +234,7 @@ async function rotateKey(userId, keyId) {
   const customKey = opts.customKey ? normalizeKeyString(opts.customKey) : ''
   const secret = customKey ? validateKeyString(customKey) : generateSecret(opts.length || defaultRandomLen())
   const h = hashKey(secret)
-  const prefix = secret.slice(0, 12)
+  const prefix = secret.slice(0, 4)
 
   let r
   try {
@@ -235,7 +243,8 @@ async function rotateKey(userId, keyId) {
           SET key_prefix = $3,
               key_hash = $4,
               last_used_at = NULL,
-              revoked_at = NULL
+              revoked_at = NULL,
+              media_version = media_version + 1
         WHERE id = $1 AND user_id = $2
         RETURNING id`,
       [id, uid, prefix, h]
@@ -296,10 +305,11 @@ async function findActiveKey(secret) {
     const generation = activeKeyCacheGeneration
     const r = await query(
       `SELECT k.id, k.user_id, k.key_prefix, k.label, k.created_at, k.last_used_at,
-              u.role AS user_role
+              u.role AS user_role, k.project_id, k.scopes, k.media_version
          FROM api_keys k
          LEFT JOIN users u ON u.id = k.user_id
-        WHERE k.key_hash = $1 AND k.revoked_at IS NULL
+         LEFT JOIN api_projects p ON p.id = k.project_id
+        WHERE k.key_hash = $1 AND k.revoked_at IS NULL AND (p.id IS NULL OR p.archived_at IS NULL)
         LIMIT 1`,
       [h]
     )
@@ -313,6 +323,9 @@ async function findActiveKey(secret) {
     const value = {
       id: String(k.id),
       userId: String(k.user_id),
+      mediaVersion: k.media_version,
+      projectId: k.project_id || null,
+      scopes: k.scopes || ['*'],
       prefix: String(k.key_prefix),
       label: k.label ? String(k.label) : null,
       userRole: k.user_role ? String(k.user_role).toLowerCase() : null,
@@ -347,12 +360,37 @@ async function touchKey(keyId) {
   })
 }
 
+async function findActiveKeyById(id) {
+  const result = await query(`SELECT k.id, k.user_id, k.project_id, k.scopes, k.media_version, u.role AS user_role FROM api_keys k
+    JOIN users u ON u.id = k.user_id LEFT JOIN api_projects p ON p.id=k.project_id
+    WHERE k.id = $1 AND k.revoked_at IS NULL AND (p.id IS NULL OR p.archived_at IS NULL)`, [id])
+  const row = result.rows[0]
+  return row ? { id: row.id, userId: row.user_id, userRole: row.user_role, projectId: row.project_id, scopes: row.scopes, mediaVersion: row.media_version } : null
+}
+
+const ALLOWED_SCOPES = new Set(['*', 'tools', 'ai', 'download', 'search', 'anime', 'random', 'stalk', 'imagecreator', 'api', 'jobs', 'usage', 'projects', 'nontonanime'])
+function validateScopes(scopes = ['*']) {
+  if (!Array.isArray(scopes) || !scopes.length || scopes.length > 20 || scopes.some(scope => !ALLOWED_SCOPES.has(scope))) {
+    throw Object.assign(new Error('Permisos de API invalidos'), { statusCode: 400 })
+  }
+  return [...new Set(scopes)]
+}
+
+function canAccess(scopes, pathname) {
+  if (pathname.startsWith('/v1/files/')) return scopes.includes('*') || scopes.includes('jobs')
+  return scopes.includes('*') || scopes.includes(pathname.replace(/^\/v1\//, '/').split('/')[1])
+}
+
 module.exports = {
   createKey,
   listKeys,
   revokeKey,
   rotateKey,
   findActiveKey,
+  findActiveKeyById,
+  validateScopes,
+  canAccess,
+  invalidateAuthCaches,
   touchKey,
   revokeBySecret
 }
