@@ -31,10 +31,10 @@ async function localSearch(query) {
   return (result?.videos || []).map(normalizeVideo).filter(Boolean)
 }
 
-async function invidiousSearch(base, query) {
+async function invidiousSearch(base, query, signal) {
   const { data } = await axios.get(`${base.replace(/\/$/, '')}/api/v1/search`, {
     params: { q: query, type: 'video', sort_by: 'relevance' },
-    timeout: 6000,
+    timeout: 6000, signal,
     headers: { Accept: 'application/json', 'User-Agent': 'MelodiaAPI/1.0' }
   })
   return (Array.isArray(data) ? data : []).map(normalizeVideo).filter(Boolean)
@@ -47,11 +47,12 @@ async function searchYouTube(query, options = {}) {
     ...String(process.env.INVIDIOUS_API_URLS || 'https://invidious.nerdvpn.de,https://yt.chocolatemoo53.com')
       .split(',').map(v => v.trim()).filter(Boolean).map((base, index) => ({
         name: `invidious-${index + 1}`,
-        run: () => invidiousSearch(base, query)
+        run: ({ signal }) => invidiousSearch(base, query, signal)
       }))
   ]
   const result = await youtubeChain.run(providers, {
     cacheKey: String(query).trim().toLowerCase(),
+    signal: options.signal,
     cache: !configured
   })
   return {

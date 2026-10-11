@@ -29,17 +29,18 @@ async function searchGifs(query, options = {}) {
   const urls = options.sources || configuredSources()
   const providers = urls.map((upstream, index) => ({
     name: index === urls.length - 1 && process.env.GIF_RESELLER_API_URL === upstream ? 'reseller' : `gif-source-${index + 1}`,
-    run: async () => {
+    run: async ({ signal }) => {
       const headers = {}
       if (process.env.GIF_RESELLER_API_URL === upstream && process.env.GIF_RESELLER_API_KEY) {
         headers.Authorization = `Bearer ${process.env.GIF_RESELLER_API_KEY}`
       }
-      const response = await http.get(upstream, { timeout: 10_000, headers, params: { q: query, page: 1, limit } })
+      const response = await http.get(upstream, { timeout: 10_000, signal, headers, params: { q: query, page: 1, limit } })
       return onlyGifFiles(response.data?.data || response.data?.result || response.data).slice(0, limit)
     }
   }))
   const result = await gifChain.run(providers, {
     cacheKey: `${String(query).trim().toLowerCase()}:${limit}`,
+    signal: options.signal,
     cache: !options.http && !options.sources
   })
   if (!result.value) {

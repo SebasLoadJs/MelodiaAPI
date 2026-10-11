@@ -51,9 +51,9 @@ function parseBing(html, limit = 10) {
   return results
 }
 
-async function fetchHtml(url) {
+async function fetchHtml(url, signal) {
   const response = await safeFetch(url, {
-    timeout: 12_000,
+    timeout: 12_000, signal,
     size: 2 * 1024 * 1024,
     headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,application/xhtml+xml' }
   })
@@ -68,10 +68,10 @@ async function searchWeb(query, options = {}) {
 
   const custom = options.providers
   const providers = custom ? custom.map((run, index) => ({ name: `custom-${index + 1}`, run })) : [
-    { name: 'duckduckgo', run: async () => parseDuckDuckGo(await fetchHtml(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`), limit) },
-    { name: 'bing', run: async () => parseBing(await fetchHtml(`https://www.bing.com/search?q=${encodeURIComponent(q)}`), limit) }
+    { name: 'duckduckgo', run: async ({ signal }) => parseDuckDuckGo(await fetchHtml(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`, signal), limit) },
+    { name: 'bing', run: async ({ signal }) => parseBing(await fetchHtml(`https://www.bing.com/search?q=${encodeURIComponent(q)}`, signal), limit) }
   ]
-  const result = await webChain.run(providers, { cacheKey: `${q.toLowerCase()}:${limit}`, cache: !custom })
+  const result = await webChain.run(providers, { cacheKey: `${q.toLowerCase()}:${limit}`, cache: !custom, signal: options.signal })
   if (result.value) return result.value.slice(0, limit)
   throw new Error(result.errors.at(-1)?.message || 'No se encontraron resultados')
 }

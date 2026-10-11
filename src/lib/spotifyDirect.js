@@ -127,12 +127,18 @@ function detectExistingFile(rootPath, trackId) {
 }
 
 function isSpotifyDirectConfigured() {
+  if (process.env.SPOTIFY_DIRECT_ENABLED !== '1') return false
   const bin = resolveZotifyBin()
   const credentialsPath = resolveCredentialsPath()
   return !!(bin && credentialsPath && fs.existsSync(bin) && fs.existsSync(credentialsPath))
 }
 
 async function downloadSpotifyTrack(url, options = {}) {
+  if (!isSpotifyDirectConfigured()) {
+    const error = new Error('Spotify Direct deshabilitado o dependencia no configurada')
+    error.statusCode = 503
+    throw error
+  }
   if (options.signal && options.signal.aborted) throw abortError(options.signal.reason)
   const trackId = extractSpotifyTrackId(url)
   if (!trackId) throw new Error('Solo se soportan URLs de track de Spotify para descarga directa.')

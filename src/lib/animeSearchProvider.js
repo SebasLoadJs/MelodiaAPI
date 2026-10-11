@@ -35,24 +35,24 @@ function normalizeJikan(items) {
 
 async function searchAnime(query, options = {}) {
   const http = options.http || axios
-  const providers = [{ name: 'jikan', run: async () => {
+  const providers = [{ name: 'jikan', run: async ({ signal }) => {
     const response = await http.get('https://api.jikan.moe/v4/anime', {
       params: { q: query, limit: 12 },
-      timeout: 12000,
+      timeout: 12000, signal,
       headers: { Accept: 'application/json', 'User-Agent': 'MelodiaAPI/1.2' }
     })
     return normalizeJikan(response.data?.data)
-  } }, { name: 'anilist', run: async () => {
+  } }, { name: 'anilist', run: async ({ signal }) => {
     const response = await http.post('https://graphql.anilist.co', {
     query: 'query ($search: String!) { Page(page: 1, perPage: 12) { media(search: $search, type: ANIME, isAdult: false) { id title { romaji english native } siteUrl coverImage { extraLarge large } status format description averageScore } } }',
     variables: { search: String(query || '') }
   }, {
-    timeout: 12000,
+    timeout: 12000, signal,
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' }
   })
     return normalizeAniList(response.data?.data?.Page?.media)
   } }]
-  const result = await animeChain.run(providers, { cacheKey: String(query).trim().toLowerCase(), cache: !options.http })
+  const result = await animeChain.run(providers, { cacheKey: String(query).trim().toLowerCase(), cache: !options.http, signal: options.signal })
   if (result.value) return result.value
   throw new Error('No hay proveedores de anime disponibles.')
 }
