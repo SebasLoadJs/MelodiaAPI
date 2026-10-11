@@ -17,18 +17,25 @@ function extractRequestApiKey(req) {
 }
 
 function buildSelfApiUrl(req, pathname, params = {}) {
-  const base = `${req.protocol}://${req.get('host')}`
+  const base = process.env.PUBLIC_BASE_URL || `${req.protocol}://${req.get('host')}`
   const url = new URL(String(pathname || '/'), base)
 
   for (const [key, value] of Object.entries(params || {})) {
+    if (['apikey', 'api_key', 'apiKey', 'media_token'].includes(key)) continue
     if (value === null || typeof value === 'undefined') continue
     const text = String(value)
     if (!text.trim()) continue
     url.searchParams.set(key, text)
   }
 
-  const apiKey = extractRequestApiKey(req)
-  if (apiKey) url.searchParams.set('apikey', apiKey)
+  const actor = req.apiActor || req.apiAuth || {}
+  const signer = req.mediaSigner || require('./signedMedia').getMediaSigner()
+  url.searchParams.set('media_token', signer.sign({
+    path: url.pathname,
+    query: Object.fromEntries(url.searchParams),
+    userId: actor.userId || null,
+    apiKeyId: actor.apiKeyId || null
+  }))
 
   return url.toString()
 }
