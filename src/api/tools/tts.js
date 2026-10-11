@@ -177,6 +177,7 @@ async function tts(text, options = {}) {
     return {
       channel_id,
       voice_name,
+      oss_url,
       [modelName]: oss_url,
       voice_id
     };
@@ -198,6 +199,9 @@ app.get('/tools/text-to-speech', async (req, res) => {
                })
              }
              let anu = await tts(text, { signal: req.abortSignal })
+             if (!Array.isArray(anu) || !anu.some(voice => voice.oss_url && !voice.error)) {
+               return res.status(502).json({ status: false, code: 502, error: 'No hay proveedores TTS disponibles' })
+             }
              res.status(200).json({
                  status: true,
                  result: anu
