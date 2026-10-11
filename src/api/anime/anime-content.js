@@ -19,7 +19,7 @@ module.exports = function (app) {
 
   app.get('/anime/manga', async (req, res) => {
     try {
-      const result = await searchManga(req.query.q)
+      const result = await searchManga(req.query.q, { signal: req.abortSignal })
       if (!result.length) return res.status(404).json({ status: false, code: 404, error: 'No se encontraron mangas.' })
       return res.json({ status: true, result })
     } catch (error) {

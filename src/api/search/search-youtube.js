@@ -7,7 +7,7 @@ app.get('/search/youtube', async (req, res) => {
             return res.status(400).json({ status: false, error: 'Query is required' });
         }
         try {
-            const search = await searchYouTube(q);
+            const search = await searchYouTube(q, { signal: req.abortSignal });
             const ytTracks = search.videos;
             if (!search.available && !ytTracks.length) {
                 return res.status(503).json({ status: false, error: 'La búsqueda de YouTube no está disponible temporalmente.' });

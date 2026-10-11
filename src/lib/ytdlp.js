@@ -8,7 +8,8 @@ function ytdlpBin() {
 
 function getExtraArgs() {
   const args = String(process.env.YTDLP_EXTRA_ARGS || '').trim().split(/\s+/).filter(Boolean);
-  return args;
+  if (args.includes('--no-check-certificates')) throw new Error('YTDLP_EXTRA_ARGS no puede desactivar TLS');
+  return args.filter(value => value !== '--force-ipv4' && value !== '--force-ipv6');
 }
 
 async function normalizePublicUrl(input) {
@@ -193,13 +194,15 @@ function closeYtDlp(options = {}) {
 }
 
 function youtubeExtractorArgs() {
+  const family = String(process.env.YTDLP_IP_FAMILY || '4');
+  if (family !== '4' && family !== '6') throw new Error('YTDLP_IP_FAMILY debe ser 4 o 6');
   return [
     '--extractor-args', 'youtube:player_client=web,default',
     '--no-cache-dir',
     '--socket-timeout', '30',
     '--retries', '2',
-    // Forzar IPv4: googlevideo bloquea IPv6 desde el VPS
-    '--source-address', '0.0.0.0'
+    family === '6' ? '--force-ipv6' : '--force-ipv4',
+    '--source-address', family === '6' ? '::' : '0.0.0.0'
   ];
 }
 

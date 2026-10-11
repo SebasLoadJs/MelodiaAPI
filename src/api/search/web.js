@@ -8,7 +8,7 @@ module.exports = function (app) {
     if (!q) return res.status(400).json({ status: false, code: 400, error: 'Parametro "q" es requerido.' })
     if (q.length > 300) return res.status(400).json({ status: false, code: 400, error: 'Consulta demasiado larga.' })
     try {
-      const result = await searchWeb(q, { limit: req.query.limit })
+      const result = await searchWeb(q, { limit: req.query.limit, signal: req.abortSignal })
       return res.status(200).json({ status: true, result })
     } catch (error) {
       return res.status(502).json({ status: false, code: 502, error: error.message || 'Busqueda no disponible.' })
