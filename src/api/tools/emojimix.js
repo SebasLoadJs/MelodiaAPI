@@ -1,4 +1,4 @@
-const Jimp = require('jimp');
+const { Jimp } = require('jimp');
 
 function emojiToTwemojiCode(emoji) {
   return [...emoji]
@@ -28,14 +28,14 @@ module.exports = function (app) {
       const [img1, img2] = await Promise.all([Jimp.read(buf1), Jimp.read(buf2)]);
 
       const size = 256;
-      img1.resize(size, size);
-      img2.resize(size, size);
+      img1.resize({ w: size, h: size });
+      img2.resize({ w: size, h: size });
 
-      const canvas = new Jimp(size * 2, size, 0x00000000);
+      const canvas = new Jimp({ width: size * 2, height: size, color: 0x00000000 });
       canvas.composite(img1, 0, 0);
       canvas.composite(img2, size, 0);
 
-      const out = await canvas.getBufferAsync(Jimp.MIME_PNG);
+      const out = await canvas.getBuffer('image/png');
       res.writeHead(200, {
         'Content-Type': 'image/png',
         'Content-Length': out.length

@@ -27,6 +27,7 @@ module.exports = function(app) {
 app.get('/tools/ocr', async (req, res) => {
        const { url } = req.query
         let release = null
+        let onAbort = null
         try {
             if (!url) {
                 return res.status(400).json({
@@ -44,7 +45,9 @@ app.get('/tools/ocr', async (req, res) => {
             if (!global.__tesseractWorkerInit) {
                 global.__tesseractWorkerInit = (async () => {
                     try {
-                        const worker = await createWorker('eng')
+                        const cachePath = process.env.OCR_CACHE_PATH || require('path').resolve(__dirname, '../../../data/tesseract')
+                        require('fs').mkdirSync(cachePath, { recursive: true, mode: 0o700 })
+                        const worker = await createWorker('eng', undefined, { cachePath })
                         global.__tesseractWorker = worker
                         return worker
                     } catch (error) {
@@ -56,6 +59,15 @@ app.get('/tools/ocr', async (req, res) => {
             }
 
             const worker = await global.__tesseractWorkerInit
+            onAbort = () => {
+                if (global.__tesseractWorker === worker) {
+                    global.__tesseractWorker = null
+                    global.__tesseractWorkerInit = null
+                }
+                void worker.terminate().catch(() => {})
+            }
+            if (req.abortSignal?.aborted) { onAbort(); throw req.abortSignal.reason }
+            req.abortSignal?.addEventListener('abort', onAbort, { once: true })
 
             // Use shared fetch util to apply timeouts/limits and SSRF protections.
             const data = await getBuffer(url, {
@@ -93,6 +105,7 @@ app.get('/tools/ocr', async (req, res) => {
                 error: error.message
             })
         } finally {
+            if (onAbort) req.abortSignal?.removeEventListener('abort', onAbort)
             if (release) release()
         }
 });

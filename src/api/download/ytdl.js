@@ -118,7 +118,7 @@ function transcodeBufferToMp3(inputBuffer, timeoutMs = 180000) {
 		fs.writeFile(inPath, inputBuffer, (writeErr) => {
 			if (writeErr) return reject(writeErr)
 
-			const ff = spawn('ffmpeg', [
+			const ff = spawn(require('../../lib/ffmpeg').resolveFfmpeg(), [
 				'-hide_banner', '-loglevel', 'error',
 				'-i', inPath,
 				'-vn', '-ac', '2', '-ar', '44100', '-b:a', '128k',

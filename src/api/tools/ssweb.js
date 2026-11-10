@@ -21,19 +21,7 @@ function apiError(res, err, opts = {}) {
 }
 
 function pickChromePath() {
-    const candidates = [
-        '/snap/bin/chromium',
-        '/usr/bin/chromium-browser',
-        '/usr/bin/chromium'
-    ]
-    for (const p of candidates) {
-        try {
-            require('fs').accessSync(p)
-            return p
-        } catch {
-        }
-    }
-    return null
+    return require('../../lib/runtimeCapabilities').chromiumPath()
 }
 
 function isLocalBrowserUrl(rawUrl) {

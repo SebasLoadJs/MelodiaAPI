@@ -1,0 +1,6 @@
+require('dotenv').config()
+const { createStripeBilling } = require('../src/lib/stripeBilling')
+const { closePool } = require('../src/lib/db')
+createStripeBilling().reconcile().then(result => console.log(JSON.stringify(result)))
+  .catch(error => { console.error('Billing reconciliation failed:', error.code || error.statusCode || 'UNAVAILABLE'); process.exitCode = 1 })
+  .finally(closePool)

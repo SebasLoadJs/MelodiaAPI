@@ -8,16 +8,25 @@ function timeoutError(provider, timeoutMs) {
   return error
 }
 
-function withTimeout(promise, timeoutMs, provider) {
-  if (!timeoutMs || timeoutMs < 1) return Promise.resolve(promise)
+function withTimeout(run, timeoutMs, provider, parentSignal) {
+  const controller = new AbortController()
+  const onAbort = () => controller.abort(parentSignal.reason)
+  if (parentSignal?.aborted) throw parentSignal.reason
+  parentSignal?.addEventListener('abort', onAbort, { once: true })
   let timer
+  let rejectAbort
+  const aborted = new Promise((_, reject) => { rejectAbort = reject })
+  const onProviderAbort = () => rejectAbort(controller.signal.reason)
+  controller.signal.addEventListener('abort', onProviderAbort, { once: true })
+  timer = setTimeout(() => controller.abort(timeoutError(provider, timeoutMs)), timeoutMs)
   return Promise.race([
-    Promise.resolve(promise),
-    new Promise((_, reject) => {
-      timer = setTimeout(() => reject(timeoutError(provider, timeoutMs)), timeoutMs)
-      timer.unref?.()
-    })
-  ]).finally(() => clearTimeout(timer))
+    Promise.resolve().then(() => run({ signal: controller.signal })),
+    aborted
+  ]).finally(() => {
+    clearTimeout(timer)
+    parentSignal?.removeEventListener('abort', onAbort)
+    controller.signal.removeEventListener('abort', onProviderAbort)
+  })
 }
 
 function safeError(error, provider) {
@@ -93,7 +102,7 @@ function createProviderChain(options = {}) {
       const startedAt = now()
       stats.calls += 1
       try {
-        const raw = await withTimeout(provider.run(), Number(provider.timeoutMs) || timeoutMs, providerName)
+        const raw = await withTimeout(provider.run, Number(provider.timeoutMs) || timeoutMs, providerName, runOptions.signal)
         const value = await normalize(raw, providerName)
         if (!await validate(value, providerName)) {
           const error = new Error('Provider returned an invalid or empty response')
@@ -109,6 +118,7 @@ function createProviderChain(options = {}) {
         writeCache(runOptions.cacheKey, value, providerName, runOptions.cache === false ? 0 : cacheTtlMs)
         return { value, provider: providerName, cached: false, errors }
       } catch (error) {
+        if (runOptions.signal?.aborted) throw runOptions.signal.reason
         stats.failures += 1
         stats.latencyMs += Math.max(0, now() - startedAt)
         if (error?.code === 'PROVIDER_TIMEOUT') stats.timeouts += 1
@@ -127,15 +137,16 @@ function createProviderChain(options = {}) {
   }
 
   async function run(providers, runOptions = {}) {
+    if (runOptions.signal?.aborted) throw runOptions.signal.reason
     const list = Array.isArray(providers) ? providers : []
     const key = runOptions.cacheKey == null ? '' : String(runOptions.cacheKey)
     if (runOptions.cache !== false) {
       const hit = readCache(key)
       if (hit) return { value: hit.value, provider: hit.provider, cached: true, errors: [] }
-      if (key && inFlight.has(key)) return inFlight.get(key)
+      if (!runOptions.signal && key && inFlight.has(key)) return inFlight.get(key)
     }
     const pending = execute(list, { ...runOptions, cacheKey: key })
-    if (key && runOptions.cache !== false) inFlight.set(key, pending)
+    if (!runOptions.signal && key && runOptions.cache !== false) inFlight.set(key, pending)
     try { return await pending } finally { if (inFlight.get(key) === pending) inFlight.delete(key) }
   }
 

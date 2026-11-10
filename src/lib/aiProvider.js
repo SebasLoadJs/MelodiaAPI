@@ -44,58 +44,67 @@ function serviceError(message, code, statusCode) {
 
 function createAiProvider(env = process.env, http = axios) {
   function configuredNames() {
-    return Object.entries(PROVIDERS)
+    const official = Object.entries(PROVIDERS)
       .filter(([, config]) => String(env[config.key] || '').trim())
       .map(([name]) => name)
+    const publicNames = String(env.AI_PUBLIC_PROVIDERS || '').split(',').map(name => name.trim().toLowerCase())
+    return [...official, ...new Set(publicNames.filter(name => name === 'vireonix'))]
   }
 
-  async function chat({ provider = 'auto', text, system = 'Responde en español, claro y conciso.', model } = {}) {
+  async function chat({ provider = 'auto', text, system = 'Responde en español, claro y conciso.', model, signal } = {}) {
+    signal?.throwIfAborted()
     const content = String(text || '').trim()
     if (!content) throw serviceError('Parametro "text" es requerido.', 'AI_TEXT_REQUIRED', 400)
-
+    if (content.length > 8000 || String(system || '').length > 2000) {
+      throw serviceError('La consulta es demasiado larga.', 'AI_TEXT_TOO_LONG', 400)
+    }
     const requested = String(provider || 'auto').toLowerCase()
-    const name = requested === 'auto' ? configuredNames()[0] : requested
-    const config = PROVIDERS[name]
-    if (!config || !String(env[config.key] || '').trim()) {
+    const configured = configuredNames()
+    const names = requested === 'auto' ? configured : configured.filter(name => name === requested)
+    if (!names.length) {
       throw serviceError(
-        requested === 'auto'
-          ? 'No hay proveedor de IA oficial configurado.'
-          : `El proveedor ${requested} no esta configurado.`,
-        'AI_PROVIDER_NOT_CONFIGURED',
-        503
+        requested === 'auto' ? 'No hay proveedor de IA configurado.' : `El proveedor ${requested} no esta configurado.`,
+        'AI_PROVIDER_NOT_CONFIGURED', 503
       )
     }
-
-    const selectedModel = String(model || env[config.modelEnv] || config.model).trim()
-    let response
-    try {
-      response = await http.post(config.url, {
-        model: selectedModel,
-        messages: [
-          ...(system ? [{ role: 'system', content: String(system) }] : []),
-          { role: 'user', content }
-        ]
-      }, {
-        headers: {
-          Authorization: `Bearer ${String(env[config.key]).trim()}`,
-          Accept: 'application/json',
-          'Content-Type': 'application/json'
-        },
-        timeout: 45_000,
-        maxContentLength: 2 * 1024 * 1024
-      })
-    } catch (cause) {
-      const status = Number(cause && cause.response && cause.response.status) || 0
-      const error = serviceError(`Proveedor ${name} no disponible${status ? ` (HTTP ${status})` : ''}.`, 'AI_UPSTREAM_FAILED', 502)
-      error.cause = cause
-      throw error
+    const timeout = Math.max(100, Math.min(45000, Number(env.AI_PROVIDER_TIMEOUT_MS) || 16000))
+    let lastError
+    for (const name of names) {
+      signal?.throwIfAborted()
+      const isPublic = name === 'vireonix'
+      const config = isPublic
+        ? { url: 'https://vireonix.ai/v1/chat/completions', model: 'auto' }
+        : PROVIDERS[name]
+      const selectedModel = isPublic ? 'auto' : String(model || env[config.modelEnv] || config.model).trim()
+      try {
+        const response = await http.post(config.url, {
+          model: selectedModel,
+          messages: [
+            ...(system ? [{ role: 'system', content: String(system) }] : []),
+            { role: 'user', content }
+          ],
+          ...(isPublic ? { stream: false, max_tokens: 1024 } : {})
+        }, {
+          headers: {
+            ...(!isPublic ? { Authorization: `Bearer ${String(env[config.key]).trim()}` } : {}),
+            Accept: 'application/json', 'Content-Type': 'application/json'
+          },
+          proxy: false, signal, timeout, maxContentLength: 512 * 1024
+        })
+        const value = response?.data?.choices?.[0]?.message?.content
+        const output = typeof value === 'string' ? value.trim() : ''
+        if (!output || output.length > 32000) throw serviceError(`El proveedor ${name} devolvio una respuesta vacía o inválida.`, 'AI_EMPTY_RESPONSE', 502)
+        return { text: output, provider: name, model: selectedModel }
+      } catch (cause) {
+        if (signal?.aborted) throw signal.reason
+        if (cause.code === 'AI_EMPTY_RESPONSE') lastError = cause
+        else {
+          const status = Number(cause?.response?.status) || 0
+          lastError = serviceError(`Proveedor ${name} no disponible${status ? ` (HTTP ${status})` : ''}.`, 'AI_UPSTREAM_FAILED', 502)
+        }
+      }
     }
-
-    const output = response && response.data && response.data.choices && response.data.choices[0] && response.data.choices[0].message
-      ? String(response.data.choices[0].message.content || '').trim()
-      : ''
-    if (!output) throw serviceError(`El proveedor ${name} devolvio una respuesta vacía.`, 'AI_EMPTY_RESPONSE', 502)
-    return { text: output, provider: name, model: selectedModel }
+    throw lastError
   }
 
   return { chat, configuredNames }

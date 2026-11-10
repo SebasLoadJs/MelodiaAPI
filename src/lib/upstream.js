@@ -247,7 +247,7 @@ async function streamTranscodeToMp3(req, res, directUrl, opts = {}) {
 	}
 
 	const bitrate = String(opts.bitrate || '128k')
-	const ff = spawn('ffmpeg', [
+	const ff = spawn(require('./ffmpeg').resolveFfmpeg(), [
 		'-hide_banner', '-loglevel', 'error',
 		'-i', 'pipe:0',
 		'-vn', '-ac', '2', '-ar', '44100', '-b:a', bitrate,

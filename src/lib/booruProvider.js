@@ -27,11 +27,11 @@ async function searchBooru(query, options = {}) {
     ['https://safebooru.org/index.php', { page: 'dapi', s: 'post', q: 'index', json: 1, limit: 50, tags: query }],
     ['https://danbooru.donmai.us/posts.json', { limit: 50, tags: `${query} rating:general` }]
   ]
-  const providers = sources.map(([url, params], index) => ({ name: `booru-${adult ? 'adult' : 'safe'}-${index + 1}`, run: async () => {
-      const response = await http.get(url, { timeout: 12_000, params, headers: { Accept: 'application/json', 'User-Agent': 'MelodiaAPI/1.0' } })
+  const providers = sources.map(([url, params], index) => ({ name: `booru-${adult ? 'adult' : 'safe'}-${index + 1}`, run: async ({ signal }) => {
+      const response = await http.get(url, { timeout: 12_000, signal, params, headers: { Accept: 'application/json', 'User-Agent': 'MelodiaAPI/1.0' } })
       return normalizePosts(response.data?.post || response.data?.data || response.data)
   } }))
-  const result = await booruChain.run(providers, { cacheKey: `${adult}:${String(query).trim().toLowerCase()}`, cache: !options.http })
+  const result = await booruChain.run(providers, { cacheKey: `${adult}:${String(query).trim().toLowerCase()}`, cache: !options.http, signal: options.signal })
   return result.value || []
 }
 

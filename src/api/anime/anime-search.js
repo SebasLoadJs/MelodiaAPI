@@ -8,7 +8,7 @@ module.exports = function(app) {
         return res.status(400).json({ status: false, error: 'Query is required' });
       }
 
-      const result = await searchAnime(query);
+      const result = await searchAnime(query, { signal: req.abortSignal });
       res.status(200).json({ status: true, result });
     } catch (error) {
       console.error(error);

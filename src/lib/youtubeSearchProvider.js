@@ -1,5 +1,8 @@
 const axios = require('axios')
-const yts = require('yt-search')
+const { execFile } = require('node:child_process')
+const { promisify } = require('node:util')
+const path = require('node:path')
+const execute = promisify(execFile)
 const { createProviderChain } = require('./providerChain')
 
 const youtubeChain = createProviderChain({
@@ -26,15 +29,18 @@ function normalizeVideo(video) {
   }
 }
 
-async function localSearch(query) {
-  const result = await yts.search(query)
+async function localSearch(query, signal) {
+  const { stdout } = await execute(process.execPath, [path.resolve(__dirname, '../../scripts/youtube-search-worker.js'), String(query)], {
+    signal, timeout: 8000, maxBuffer: 8 * 1024 * 1024, windowsHide: true
+  })
+  const result = JSON.parse(stdout)
   return (result?.videos || []).map(normalizeVideo).filter(Boolean)
 }
 
-async function invidiousSearch(base, query) {
+async function invidiousSearch(base, query, signal) {
   const { data } = await axios.get(`${base.replace(/\/$/, '')}/api/v1/search`, {
     params: { q: query, type: 'video', sort_by: 'relevance' },
-    timeout: 6000,
+    timeout: 6000, signal,
     headers: { Accept: 'application/json', 'User-Agent': 'MelodiaAPI/1.0' }
   })
   return (Array.isArray(data) ? data : []).map(normalizeVideo).filter(Boolean)
@@ -43,15 +49,16 @@ async function invidiousSearch(base, query) {
 async function searchYouTube(query, options = {}) {
   const configured = options.providers
   const providers = configured ? configured.map((run, index) => ({ name: `custom-${index + 1}`, run })) : [
-    { name: 'yt-search', run: () => localSearch(query) },
+    { name: 'yt-search', run: ({ signal }) => localSearch(query, signal) },
     ...String(process.env.INVIDIOUS_API_URLS || 'https://invidious.nerdvpn.de,https://yt.chocolatemoo53.com')
       .split(',').map(v => v.trim()).filter(Boolean).map((base, index) => ({
         name: `invidious-${index + 1}`,
-        run: () => invidiousSearch(base, query)
+        run: ({ signal }) => invidiousSearch(base, query, signal)
       }))
   ]
   const result = await youtubeChain.run(providers, {
     cacheKey: String(query).trim().toLowerCase(),
+    signal: options.signal,
     cache: !configured
   })
   return {

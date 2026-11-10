@@ -29,12 +29,24 @@ const { getSessionFromCookieHeader } = require('./src/lib/session')
 const { closeYtDlp } = require('./src/lib/ytdlp')
 const { closeUpstream } = require('./src/lib/upstream')
 const { closeSpotifyDirect } = require('./src/lib/spotifyDirect')
+const { createRedisServices } = require('./src/lib/redisServices')
+const redisServices = createRedisServices()
+const stripeBilling = require('./src/lib/stripeBilling').createStripeBilling()
+const { authorizeMedia } = require('./src/lib/mediaAuthorization')
+const { contractMiddleware, openapiDocument } = require('./src/lib/v1Contract')
+const { createUsageAccounting, creditsFor } = require('./src/lib/usageAccounting')
+const usageAccounting = createUsageAccounting()
+const creditWeights = JSON.parse(process.env.API_CREDIT_WEIGHTS || '{}')
 
 const app = express();
+app.enable('case sensitive routing')
 installAsyncSafety(app)
 
 const loadController = createLoadController()
 app.locals.loadController = loadController
+app.locals.pendingUsage = new Set()
+const telemetry = require('./src/lib/telemetry')
+telemetry.initializeTelemetry()
 
 const PORT = process.env.PORT || 4000;
 const HOST = String(process.env.HOST || '127.0.0.1').trim() || '127.0.0.1';
@@ -55,18 +67,23 @@ app.set(
     : (process.env.NODE_ENV === 'production' ? 0 : 2)
 );
 app.disable('x-powered-by');
+app.use(contractMiddleware)
 
 app.use(
   pinoHttp({
     autoLogging: false,
-    quietReqLogger: true
+    quietReqLogger: true,
+    serializers: { req: req => ({ method: req.method, id: req.id }), res: res => ({ statusCode: res.statusCode }) },
+    redact: ['req.headers.authorization', 'req.headers.cookie', 'req.headers["x-api-key"]', 'req.query.apikey', 'req.query.media_token']
   })
 )
+app.use(telemetry.requestTelemetry)
 
 app.use(
   helmet({
     contentSecurityPolicy: false,
-    crossOriginEmbedderPolicy: false
+    crossOriginEmbedderPolicy: false,
+    referrerPolicy: { policy: 'same-origin' }
   })
 )
 
@@ -84,6 +101,7 @@ app.use(cors({
 // Protect the process before body parsing allocates buffers. The default
 // express-rate-limit key is the client IP (and handles IPv6 subnet masking).
 const edgeLimiter = rateLimit({
+  store: redisServices.rateStore('edge'),
   windowMs: envInteger('EDGE_RATE_LIMIT_WINDOW_MS', 60_000, 1000, 24 * 60 * 60_000),
   max: envInteger('EDGE_RATE_LIMIT_MAX', 1200, 1, 1_000_000),
   standardHeaders: true,
@@ -99,9 +117,21 @@ const edgeLimiter = rateLimit({
 
 app.use(edgeLimiter)
 
+app.post('/billing/webhooks/stripe', express.raw({ type: 'application/json', limit: '256kb' }), async (req, res) => {
+    try { return res.json(await stripeBilling.webhook(req.body, req.get('Stripe-Signature'))) }
+    catch (error) {
+        const status = error.statusCode || 503
+        req.log.warn({ code: status }, 'Stripe webhook rejected')
+        return res.status(status).json({ status: false, error: status === 400 ? 'Firma Stripe invalida' : 'Facturacion no disponible' })
+    }
+})
+
 const requestBodyLimit = String(process.env.REQUEST_BODY_LIMIT || '256kb')
 app.use(express.json({ limit: requestBodyLimit }));
 app.use(express.urlencoded({ extended: false, limit: requestBodyLimit }));
+
+app.get('/openapi.json', (req, res) => res.json(openapiDocument(process.env.PUBLIC_BASE_URL || '')))
+app.get('/reference', require('@scalar/express-api-reference').apiReference({ url: '/openapi.json', cdn: 'https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.73.1/dist/browser/standalone.js' }))
 
 // Uploaded assets
 const uploadsRoot = path.join(__dirname, 'data', 'uploads')
@@ -122,11 +152,14 @@ function requireRole(roles) {
 }
 
 app.get('/healthz', (req, res) => res.status(200).send('ok'))
+app.get('/favicon.ico', (req, res) => res.sendFile(path.join(__dirname, 'src/icon.png')))
 app.get('/livez', (req, res) => res.status(200).send('ok'))
 app.get('/readyz', async (req, res) => {
     const snapshot = loadController.snapshot()
     const database = await checkDatabaseReadiness()
-    const ready = snapshot.ready && database.ok
+    const redis = await redisServices.check()
+    const schema = database.ok ? await query("SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE id='0011_stripe_provider_state.sql') AS ready").then(result => result.rows[0].ready).catch(() => false) : false
+    const ready = snapshot.ready && database.ok && redis.ok && schema
     return res.status(ready ? 200 : 503).json({
         status: ready,
         result: {
@@ -134,13 +167,16 @@ app.get('/readyz', async (req, res) => {
             active: snapshot.active,
             queued: snapshot.queued,
             capacity: snapshot.maxActive,
-            database: database.ok
+            database: database.ok,
+            redis: redis.ok,
+            schema
         }
     })
 })
 app.get('/logout', webAuth.logoutHandler)
 
 const loginLimiter = rateLimit({
+  store: redisServices.rateStore('login'),
   windowMs: 15 * 60 * 1000,
   max: 10,
   standardHeaders: true,
@@ -149,6 +185,7 @@ const loginLimiter = rateLimit({
 })
 
 const accountLimiter = rateLimit({
+  store: redisServices.rateStore('account'),
   windowMs: 15 * 60 * 1000,
   max: envInteger('ACCOUNT_RATE_LIMIT_MAX', 20, 1, 10_000),
   standardHeaders: true,
@@ -336,7 +373,7 @@ app.post('/me/api-keys', async (req, res) => {
         const customKey = req.body && Object.prototype.hasOwnProperty.call(req.body, 'customKey') ? req.body.customKey : null
         const length = req.body && Object.prototype.hasOwnProperty.call(req.body, 'length') ? req.body.length : null
 
-        const created = await apiKeys.createKey(s.uid, { label, customKey, length })
+        const created = await apiKeys.createKey(s.uid, { label, customKey, length, projectId: req.body?.projectId, scopes: req.body?.scopes })
         return res.json({
             status: true,
             result: {
@@ -1150,7 +1187,7 @@ app.use(
         res.setHeader('Content-Type', 'application/json; charset=utf-8')
         return res.end(JSON.stringify(safe, null, 2))
       }
-      if (p.startsWith('/api') || p.startsWith('/lib')) {
+      if (!/^\/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:png|jpe?g|gif|webp|svg|ico|mp4|woff2?)$/i.test(p)) {
         return res.status(404).end()
       }
       return next()
@@ -1351,6 +1388,7 @@ const apiPrefixes = [
 ];
 
 function isApiPath(reqPath) {
+  if (reqPath.startsWith('/v1/')) return true
   return apiPrefixes.some((prefix) => reqPath.startsWith(prefix));
 }
 
@@ -1486,6 +1524,7 @@ function normalizeStatusServices(services, targets, opts = {}) {
 
 // Rate limit only API routes by default.
 const apiLimiter = rateLimit({
+  store: redisServices.rateStore('api'),
   windowMs: envInteger('RATE_LIMIT_WINDOW_MS', 60_000, 1000, 24 * 60 * 60_000),
   max: envInteger('RATE_LIMIT_MAX', 600, 1, 1_000_000),
   standardHeaders: true,
@@ -1561,6 +1600,7 @@ app.use((req, res, next) => {
                 delete normalized.results;
             }
             if (typeof normalized.status === 'undefined') normalized.status = true;
+            if (isApiPath(req.path) && normalized.status === false && this.statusCode < 400) this.status(502)
             if (normalized.status === false && typeof normalized.code === 'undefined') {
                 normalized.code = typeof res.statusCode === 'number' ? res.statusCode : 500;
             }
@@ -1709,146 +1749,6 @@ function isSpecialUserId(uid) {
     return uid === 'admin' || uid === 'owner' || uid === 'developer'
 }
 
-// API auth + billing/quota enforcement
-app.use(async (req, res, next) => {
-    if (!isApiPath(req.path)) return next()
-    if (req.method === 'OPTIONS') return next()
-    if (publicApiPaths.has(req.path)) return next()
-
-    const mode = String(process.env.API_AUTH_MODE || 'required').toLowerCase().trim()
-    const authDisabled = (mode === 'off' || mode === 'disabled' || mode === '0' || mode === 'false')
-
-    // Attach web session if present (API paths are not protected by webAuth).
-    const session = req.webSession || getSessionFromCookieHeader(req.headers.cookie)
-    if (session && !req.webSession) req.webSession = session
-
-    const rawKey = extractApiKey(req)
-    let apiKey = null
-    if (rawKey) {
-        apiKey = await apiKeys.findActiveKey(rawKey)
-        if (!apiKey) {
-            // If auth is disabled, ignore invalid keys instead of failing requests.
-            if (!authDisabled) {
-                return res.status(401).json({
-                    status: false,
-                    code: 401,
-                    error: 'API key invalida'
-                })
-            }
-            apiKey = null
-        }
-    }
-
-    const sessionUid = session && session.uid ? String(session.uid) : ''
-    const actorUid = apiKey ? apiKey.userId : sessionUid
-    if (!authDisabled) {
-        if (mode === 'required_key') {
-            // Clients without a web session still need a key, but the authenticated
-            // web UI can use the existing session cookie when testing endpoints.
-            if (!apiKey && !sessionUid) {
-                return res.status(401).json({ status: false, code: 401, error: 'API key requerida' })
-            }
-        } else if (mode === 'required') {
-            if (!actorUid) {
-                return res.status(401).json({ status: false, code: 401, error: 'API key requerida' })
-            }
-        }
-    }
-
-    // No actor (optional mode) => allow without billing.
-    if (!actorUid) return next()
-
-    // Resolve role for staff/unlimited detection.
-    let actorRole = ''
-    try {
-        if (session && session.uid && String(session.uid) === actorUid && session.role) {
-            actorRole = String(session.role).toLowerCase()
-        } else if (apiKey && apiKey.userRole) {
-            actorRole = String(apiKey.userRole).toLowerCase()
-        } else {
-            const rr = await query('SELECT role FROM users WHERE id = $1 LIMIT 1', [actorUid]).catch(() => null)
-            actorRole = rr && rr.rowCount ? String(rr.rows[0].role || '').toLowerCase() : ''
-        }
-    } catch {
-        actorRole = ''
-    }
-
-    const isStaff = isSpecialUserId(actorUid) || actorRole === 'owner' || actorRole === 'developer'
-
-    // Billing/quota (+ live usage push)
-    try {
-        let plan = null
-        let limit = null
-
-        if (isStaff) {
-            const inferredRole = actorRole || (actorUid === 'developer' ? 'developer' : 'owner')
-            await ensureInternalUserRow(actorUid, inferredRole).catch(() => {})
-            plan = { id: 'internal', name: 'Internal', monthlyRequestLimit: null }
-            limit = null
-        } else {
-            plan = await billing.getEffectivePlan(actorUid)
-            limit = plan && typeof plan.monthlyRequestLimit === 'number' ? plan.monthlyRequestLimit : null
-        }
-
-        const usage = await billing.bumpMonthlyUsage({ userId: actorUid, apiKeyId: apiKey ? apiKey.id : null })
-        const used = usage ? Number(usage.count || 0) : 0
-
-        if (apiKey) apiKeys.touchKey(apiKey.id)
-
-        if (!authDisabled && !isStaff && typeof limit === 'number' && limit >= 0 && used > limit) {
-            return res.status(429).json({
-                status: false,
-                code: 429,
-                error: 'Quota mensual excedida',
-                details: {
-                    planId: plan ? plan.id : null,
-                    limit,
-                    used,
-                    monthStart: usage ? usage.monthStart : null
-                }
-            })
-        }
-
-        req.apiAuth = {
-            userId: actorUid,
-            apiKeyId: apiKey ? apiKey.id : null,
-            via: apiKey ? 'api_key' : 'session',
-            plan: plan || null,
-            used: used
-        }
-
-        try {
-            const io = req.app && req.app.locals ? req.app.locals.io : null
-            if (io) {
-                emitBillingUsage(io, actorUid, {
-                    userId: actorUid,
-                    apiKeyId: apiKey ? apiKey.id : null,
-                    monthStart: usage ? usage.monthStart : null,
-                    count: used,
-                    keyCount: usage && typeof usage.keyCount === 'number' ? usage.keyCount : null,
-                    limit: (typeof limit === 'number' ? limit : null),
-                    planId: plan ? plan.id : null,
-                    via: apiKey ? 'api_key' : 'session'
-                })
-            }
-        } catch {
-            // ignore
-        }
-
-        return next()
-    } catch (e) {
-        const candidateStatus = Number(e && (e.statusCode || e.status))
-        const status = Number.isInteger(candidateStatus) && candidateStatus >= 400 && candidateStatus <= 599
-            ? candidateStatus
-            : 500
-        if (e && e.retryAfterMs) {
-            res.setHeader('Retry-After', String(Math.max(1, Math.ceil(Number(e.retryAfterMs) / 1000))))
-        }
-        const msg = e && e.message ? e.message : 'Internal Error'
-        return res.status(status).json({ status: false, code: status, error: msg })
-    }
-})
-
 // Basic request validation for query-based endpoints.
 // Goal: make endpoints fail fast with 400 instead of crashing/returning null.
 app.use((req, res, next) => {
@@ -1958,7 +1858,211 @@ app.use((req, res, next) => {
     return next()
 })
 
+
+// API auth + billing/quota enforcement
+app.use(async (req, res, next) => {
+    if (!isApiPath(req.path)) return next()
+    if (req.method === 'OPTIONS') return next()
+    if (publicApiPaths.has(req.path)) return next()
+
+    const known = app._router.stack.some(layer => layer.route && layer.regexp.test(req.path) &&
+        (layer.route.methods[req.method.toLowerCase()] || (req.method === 'HEAD' && layer.route.methods.get)))
+    if (!known) return res.status(404).json({ status: false, code: 404, error: 'Not Found' })
+
+    if (req.query.media_token) {
+        const actor = await authorizeMedia(req, {
+            findKey: apiKeys.findActiveKeyById,
+            findUser: async id => (await query('SELECT role FROM users WHERE id = $1', [id])).rows[0]
+        })
+        if (!actor) return res.status(401).json({ status: false, code: 401, error: 'Enlace de archivo invalido o caducado' })
+        req.apiActor = req.apiAuth = { userId: actor.userId, apiKeyId: actor.apiKeyId, projectId: actor.projectId || null, mediaVersion: actor.mediaVersion, via: 'signed_media' }
+        res.setHeader('Cache-Control', 'private, no-store')
+        res.setHeader('Referrer-Policy', 'no-referrer')
+        return next()
+    }
+
+    const mode = String(process.env.API_AUTH_MODE || 'required').toLowerCase().trim()
+    const authDisabled = (mode === 'off' || mode === 'disabled' || mode === '0' || mode === 'false')
+
+    // Attach web session if present (API paths are not protected by webAuth).
+    const session = req.webSession || getSessionFromCookieHeader(req.headers.cookie)
+    if (session && !req.webSession) req.webSession = session
+
+    const rawKey = extractApiKey(req)
+    let apiKey = null
+    if (rawKey) {
+        apiKey = await apiKeys.findActiveKey(rawKey)
+        if (!apiKey) {
+            // If auth is disabled, ignore invalid keys instead of failing requests.
+            if (!authDisabled) {
+                return res.status(401).json({
+                    status: false,
+                    code: 401,
+                    error: 'API key invalida'
+                })
+            }
+            apiKey = null
+        }
+    }
+
+    if (apiKey && !apiKeys.canAccess(apiKey.scopes || ['*'], req.path)) {
+        return res.status(403).json({ status: false, code: 403, error: 'La clave no tiene permiso para esta operacion' })
+    }
+
+    const sessionUid = session && session.uid ? String(session.uid) : ''
+    const actorUid = apiKey ? apiKey.userId : sessionUid
+    if (!authDisabled) {
+        if (mode === 'required_key') {
+            // Clients without a web session still need a key, but the authenticated
+            // web UI can use the existing session cookie when testing endpoints.
+            if (!apiKey && !sessionUid) {
+                return res.status(401).json({ status: false, code: 401, error: 'API key requerida' })
+            }
+        } else if (mode === 'required') {
+            if (!actorUid) {
+                return res.status(401).json({ status: false, code: 401, error: 'API key requerida' })
+            }
+        }
+    }
+
+    // No actor (optional mode) => allow without billing.
+    if (!actorUid) return next()
+
+    // Resolve role for staff/unlimited detection.
+    let actorRole = ''
+    try {
+        if (session && session.uid && String(session.uid) === actorUid && session.role) {
+            actorRole = String(session.role).toLowerCase()
+        } else if (apiKey && apiKey.userRole) {
+            actorRole = String(apiKey.userRole).toLowerCase()
+        } else {
+            const rr = await query('SELECT role FROM users WHERE id = $1 LIMIT 1', [actorUid]).catch(() => null)
+            actorRole = rr && rr.rowCount ? String(rr.rows[0].role || '').toLowerCase() : ''
+        }
+    } catch {
+        actorRole = ''
+    }
+
+    const isStaff = isSpecialUserId(actorUid) || actorRole === 'owner' || actorRole === 'developer'
+    req.apiActor = req.apiAuth = {
+        userId: actorUid, apiKeyId: apiKey?.id || null, projectId: apiKey?.projectId || null,
+        via: apiKey ? 'api_key' : 'session', scopes: apiKey?.scopes || ['*'], mediaVersion: apiKey?.mediaVersion
+    }
+    if (/^\/v1\/(projects|keys|usage)(\/|$)/.test(req.path) || /^\/v1\/(jobs|files)\/.+/.test(req.path)) {
+        if (isStaff) await ensureInternalUserRow(actorUid, actorRole || 'owner')
+        return next()
+    }
+
+    // Billing/quota (+ live usage push)
+    try {
+        let plan = null
+        let limit = null
+
+        if (isStaff) {
+            const inferredRole = actorRole || (actorUid === 'developer' ? 'developer' : 'owner')
+            await ensureInternalUserRow(actorUid, inferredRole).catch(() => {})
+            plan = { id: 'internal', name: 'Internal', monthlyRequestLimit: null }
+            limit = null
+        } else {
+            plan = await billing.getEffectivePlan(actorUid)
+            limit = plan && typeof plan.monthlyRequestLimit === 'number' ? plan.monthlyRequestLimit : null
+        }
+
+        const reservation = await usageAccounting.reserve({
+            userId: actorUid, apiKeyId: apiKey?.id || null, projectId: apiKey?.projectId || null,
+            endpoint: req.path, credits: creditsFor(req.path, creditWeights),
+            limit: !authDisabled && !isStaff ? limit : null
+        })
+        req.usageReservation = reservation
+        const usage = { count: reservation.used, monthStart: reservation.monthStart }
+        const startedAt = Date.now()
+        let settled = false
+        const settleUsage = completed => {
+            if (settled || req.deferUsageSettlement) return
+            settled = true
+            const pending = usageAccounting.settle(reservation.id, {
+                statusCode: res.statusCode, completed, durationMs: Date.now() - startedAt
+            }).then(result => {
+                if (result && req.app.locals.io) emitBillingUsage(req.app.locals.io, actorUid, {
+                    userId: actorUid, monthStart: reservation.monthStart, count: result.count,
+                    limit, planId: plan?.id || null, creditsUsed: result.credits
+                })
+            }).catch(error => req.log.error({ code: error.code || 'USAGE_SETTLEMENT_FAILED' }, 'usage settlement failed'))
+            req.app.locals.pendingUsage.add(pending)
+            pending.finally(() => req.app.locals.pendingUsage.delete(pending))
+        }
+        res.once('finish', () => settleUsage(true))
+        res.once('close', () => settleUsage(res.writableFinished))
+        const used = usage ? Number(usage.count || 0) : 0
+
+        if (apiKey) void apiKeys.touchKey(apiKey.id)
+
+        if (!authDisabled && !isStaff && typeof limit === 'number' && limit >= 0 && used > limit) {
+            return res.status(429).json({
+                status: false,
+                code: 429,
+                error: 'Quota mensual excedida',
+                details: {
+                    planId: plan ? plan.id : null,
+                    limit,
+                    used,
+                    monthStart: usage ? usage.monthStart : null
+                }
+            })
+        }
+
+        req.apiAuth = {
+            userId: actorUid,
+            apiKeyId: apiKey ? apiKey.id : null,
+            via: apiKey ? 'api_key' : 'session',
+            plan: plan || null,
+            used: used,
+            projectId: apiKey?.projectId || null,
+            credits: reservation.credits,
+            mediaVersion: apiKey?.mediaVersion
+        }
+        req.apiActor = req.apiAuth
+
+        try {
+            const io = req.app && req.app.locals ? req.app.locals.io : null
+            if (io) {
+                emitBillingUsage(io, actorUid, {
+                    userId: actorUid,
+                    apiKeyId: apiKey ? apiKey.id : null,
+                    monthStart: usage ? usage.monthStart : null,
+                    count: used,
+                    keyCount: usage && typeof usage.keyCount === 'number' ? usage.keyCount : null,
+                    limit: (typeof limit === 'number' ? limit : null),
+                    planId: plan ? plan.id : null,
+                    via: apiKey ? 'api_key' : 'session'
+                })
+            }
+        } catch {
+            // ignore
+        }
+
+        return next()
+    } catch (e) {
+        const candidateStatus = Number(e && (e.statusCode || e.status))
+        const status = Number.isInteger(candidateStatus) && candidateStatus >= 400 && candidateStatus <= 599
+            ? candidateStatus
+            : 500
+        if (e && e.retryAfterMs) {
+            res.setHeader('Retry-After', String(Math.max(1, Math.ceil(Number(e.retryAfterMs) / 1000))))
+        }
+        const msg = e && e.message ? e.message : 'Internal Error'
+        return res.status(status).json({ status: false, code: status, error: msg })
+    }
+})
+
 // Api Route
+require('./src/routes/developers')(app)
+require('./src/routes/payments')(app, stripeBilling)
+app.get('/owner/metrics', requireRole(['owner', 'developer']), (req, res) => res.json({ status: true, result: telemetry.metricsSnapshot() }))
+const jobQueue = require('./src/lib/jobQueue').createJobQueue()
+app.locals.jobQueue = jobQueue
+const jobStorage = require('./src/lib/jobStorage').createJobStorage()
+require('./src/routes/jobs')(app, { queue: jobQueue, storage: jobStorage })
 let totalRoutes = 0;
 const apiFolder = path.join(__dirname, './src/api');
 fs.readdirSync(apiFolder).forEach((subfolder) => {
@@ -2016,6 +2120,12 @@ app.get('/account', (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     res.sendFile(path.join(__dirname, 'api-page', 'account.html'));
 });
+
+app.get('/developers', (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store')
+    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+    res.sendFile(path.join(__dirname, 'api-page/developers.html'))
+})
 
 app.get('/users', requireRole(['owner', 'developer']), (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
@@ -2075,7 +2185,17 @@ function configureHttpServer(server) {
     return server
 }
 
+let usageMaintenanceTimer
+app.startMaintenance = () => {
+    if (usageMaintenanceTimer) return
+    const run = () => usageAccounting.releaseExpired().catch(() => console.error('[usage] reservation maintenance unavailable'))
+    void run()
+    usageMaintenanceTimer = setInterval(run, 60_000)
+    usageMaintenanceTimer.unref()
+}
+
 if (require.main === module) {
+    app.startMaintenance()
     const server = configureHttpServer(http.createServer(app))
     const socketMaxTotal = envInteger('SOCKET_MAX_CONNECTIONS', 1000, 1, 100_000)
     const socketMaxPerUser = envInteger('SOCKET_MAX_CONNECTIONS_PER_USER', 5, 1, 1000)
@@ -2176,6 +2296,8 @@ if (require.main === module) {
             ])
             clearTimeout(forceTimer)
 
+            await Promise.allSettled([...app.locals.pendingUsage])
+            await app.closeDependencies()
             await Promise.allSettled([closeOcrWorker(), closePool()])
             process.exitCode = exitCode
         })().catch((error) => {
@@ -2293,3 +2415,10 @@ if (require.main === module) {
 module.exports = app;
 module.exports.configureHttpServer = configureHttpServer
 module.exports.loadController = loadController
+app.closeDependencies = async () => {
+    clearInterval(usageMaintenanceTimer)
+    usageMaintenanceTimer = null
+    if (jobQueue) await jobQueue.close()
+    await redisServices.close()
+    await telemetry.closeTelemetry()
+}

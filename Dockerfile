@@ -1,10 +1,10 @@
 # MelodiaAPI — Node.js API (Spotify/YouTube). Necesita chromium (puppeteer-core),
-# ffmpeg y yt-dlp. (zotify ya NO se usa, así que no se incluye Python/zotify.)
+# ffmpeg y yt-dlp. Spotify Direct es opt-in; Zotify se provisiona externamente.
 #
 # Multi-stage: la etapa builder compila las deps nativas (iltorb/brotli vía node-gyp,
 # que requieren python3 + toolchain); la imagen final no arrastra esas herramientas.
 
-FROM node:22-bookworm-slim AS builder
+FROM node:24-bookworm-slim AS builder
 RUN apt-get update && apt-get install -y --no-install-recommends \
         python3 make g++ ca-certificates \
     && rm -rf /var/lib/apt/lists/*
@@ -13,7 +13,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
 # ---------- runtime ----------
-FROM node:22-bookworm-slim
+FROM node:24-bookworm-slim
 ENV NODE_ENV=production \
     PUPPETEER_SKIP_DOWNLOAD=true
 
@@ -39,7 +39,7 @@ COPY . .
 
 ENV PORT=4000 \
     YTDLP_BIN=/usr/local/bin/yt-dlp \
-    YTDLP_EXTRA_ARGS=--force-ipv6
+    YTDLP_IP_FAMILY=4
 
 EXPOSE 4000
 

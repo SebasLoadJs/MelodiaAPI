@@ -4,6 +4,34 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { createProviderChain } = require('../src/lib/providerChain')
 
+test('provider deadline aborts the underlying operation before fallback', async () => {
+  let aborted = false
+  const chain = createProviderChain({ name: 'cancellable', timeoutMs: 10 })
+  const result = await chain.run([
+    { name: 'slow', run: ({ signal }) => new Promise((resolve, reject) => {
+      signal.addEventListener('abort', () => { aborted = true; reject(signal.reason) }, { once: true })
+    }) },
+    { name: 'fallback', run: async () => { assert.equal(aborted, true); return 'ok' } }
+  ])
+  assert.equal(result.value, 'ok')
+  assert.equal(aborted, true)
+})
+
+test('caller cancellation aborts providers and never starts fallback', async () => {
+  const controller = new AbortController()
+  const chain = createProviderChain({ name: 'caller-abort' })
+  let fallback = false
+  const pending = chain.run([
+    { name: 'slow', run: ({ signal }) => new Promise((resolve, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+      controller.abort(new Error('caller gone'))
+    }) },
+    { name: 'fallback', run: async () => { fallback = true; return 'bad' } }
+  ], { signal: controller.signal })
+  await assert.rejects(pending, /caller gone/)
+  assert.equal(fallback, false)
+})
+
 test('returns the first valid provider result', async () => {
   const chain = createProviderChain({ name: 'first', validate: value => Array.isArray(value) && value.length > 0 })
   const result = await chain.run([

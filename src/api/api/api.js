@@ -92,6 +92,7 @@ app.get('/api/status', async (req, res) => {
                     totals: load.totals
                 } : null,
                 resources: {
+                    runtime: require('../../lib/runtimeCapabilities').runtimeCapabilities(),
                     database: poolStats(),
                     ytdlp: getYtDlpStats(),
                     media: getUpstreamStats(),
