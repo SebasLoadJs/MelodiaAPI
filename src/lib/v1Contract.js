@@ -3,6 +3,7 @@ const { normalizeError } = require('./apiErrors')
 const { enrich } = require('./responseContracts')
 const { enrichNative } = require('./nativeContracts')
 const { enrichData } = require('./dataContracts')
+const { enrichService } = require('./serviceContracts')
 const settings = require('../settings.json')
 const commercial = require('./commercialPolicy')
 const { taskRoutes } = require('./jobInputs')
@@ -142,6 +143,7 @@ function openapiDocument(baseUrl = '', { commercialOnly = false, env = process.e
     enrich(op,item.legacyPath)
     enrichNative(op,item.legacyPath)
     enrichData(op,item.legacyPath)
+    enrichService(op,item.legacyPath)
     if (op['x-melodia'].credits===0) op.security=[]
   }
   if (paths['/v1/tools/txt2qr']) paths['/v1/tools/qr'] = { get: { ...paths['/v1/tools/txt2qr'].get, operationId: 'tools_qr', 'x-melodia': { ...paths['/v1/tools/txt2qr'].get['x-melodia'], operationId: 'tools_qr', versionedPath: '/v1/tools/qr' } } }

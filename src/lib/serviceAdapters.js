@@ -30,7 +30,7 @@ function createService({ http = axios, env = process.env } = {}) {
   async function request(name, root, path, { params, body, signal, cache = true, normalize }) {
     const url = baseUrl(root) + path
     const execute = async deadline => gates[name].run(async () => {
-      const result = await http.request({ method: body ? 'POST' : 'GET', url, params, data: body, signal: deadline, timeout: 7500, maxRedirects: 0, maxContentLength: 2 * 1024 * 1024, maxBodyLength: 65536, headers: { Accept: 'application/json' } })
+      const result = await http.request({ method: body ? 'POST' : 'GET', url, params, data: body, signal: deadline, timeout: 7500, proxy: false, maxRedirects: 0, maxContentLength: 2 * 1024 * 1024, maxBodyLength: 65536, headers: { Accept: 'application/json' } })
       return normalize(result.data)
     }, { signal: deadline })
     const result = await chains[name].run([{ name, run: ({ signal: deadline }) => execute(deadline) }], { signal, cache, cacheKey: cache ? JSON.stringify([url, params]) : '' })

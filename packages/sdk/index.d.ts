@@ -22,12 +22,38 @@ export interface LicensedDetail<T> { provider: string; license: string; item: T 
 export type AnimeSearch = LocalSearch<OfflineAnime> & { license: 'ODbL-1.0 + DbCL-1.0'; attribution: string; derivedDatabase: string };
 export type AnimeDetail = LocalDetail<OfflineAnime> & { license: 'ODbL-1.0 + DbCL-1.0'; attribution: string; derivedDatabase: string };
 export interface SearchOptions { signal?: AbortSignal; limit?: number; lang?: 'es'|'en'|'pt' }
+export interface CatalogCategory {id:string; name:string; endpoints:number}
+export interface CatalogOperation {operationId:string; productId:string; name:string; description:string; path:string; method:'GET'|'POST'; versionedPath:string; scope:string; credits:number; availability:'configured'; health:'unknown'; schemaStatus:'specific'|'generic'; parameters:unknown[]; responseTypes:string[]; requestBody:unknown; responseExample:unknown}
+export interface CatalogProduct {id:string; name:string; description:string; icon:string; operations:string[]; endpoints:number; credits:{min:number;max:number}}
+export interface Catalog {name:string; version:string; endpoints:number; products:CatalogProduct[]; categories:{id:string;name:string;items:CatalogOperation[]}[]}
+export interface PlatformStatus {status:string;totalrequest:string;totalfitur:string;runtime:string;domain:string;baseUrl:string;load:Record<string,unknown>|null;resources:Record<string,unknown>}
+export interface RequestHistory {coverage:'admitted-reservations';windowDays:30;items:{requestId:string|null;method:string|null;endpoint:string;projectId:string|null;state:'reserved'|'charged'|'released';status:number|null;durationMs:number|null;creditsUsed:number;creditsReserved:number;createdAt:string;settledAt:string|null}[]}
+export interface FileOptions {filename?:string;signal?:AbortSignal}
+export interface AIModel {id:string;capability:'chat'|'embeddings'|'transcribe'}
+export interface AIText {model:string;text:string}
+export interface LanguageDetection {language:string;confidence:number}
+export interface SourceResult {source:string;url:string;attribution:string;data:Record<string,unknown>}
 export class MelodiaClient {
   constructor(options: { apiKey: string; baseUrl?: string; timeoutMs?: number; fetch?: typeof fetch });
   request<T = unknown>(path: string, options?: RequestOptions): Promise<ApiResponse<T>>;
   get<T = unknown>(path: string, query?: RequestOptions['query'], options?: RequestOptions): Promise<T>;
   post<T = unknown>(path: string, body: unknown, options?: RequestOptions): Promise<T>;
-  catalog(options?: RequestOptions): Promise<unknown>;
+  catalog(options?: RequestOptions & {category?:string}): Promise<Catalog>;
+  categories(options?: RequestOptions): Promise<CatalogCategory[]>;
+  status(options?: RequestOptions): Promise<PlatformStatus>;
+  requestHistory(options?: {projectId?:string;limit?:number;signal?:AbortSignal}): Promise<RequestHistory>;
+  models(options?: RequestOptions): Promise<AIModel[]>;
+  chat(body:{model?:string;messages:{role:'system'|'user'|'assistant';content:string}[];maxTokens?:number}, options?: RequestOptions): Promise<AIText>;
+  embeddings(body:{model?:string;text:string}, options?: RequestOptions): Promise<{model:string;dimensions:number;embedding:number[]}>;
+  translate(body:{text:string;source?:string;target:string}, options?: RequestOptions): Promise<{provider:'libretranslate';text:string;detectedLanguage:LanguageDetection|null}>;
+  detectLanguage(text:string, options?: RequestOptions): Promise<{provider:'libretranslate';languages:LanguageDetection[]}>;
+  languages(options?: RequestOptions): Promise<{provider:'libretranslate';items:{code:string;name:string;targets:string[]}[]}>;
+  scrapeSource(id:string, options?: RequestOptions): Promise<SourceResult>;
+  transcribe(file:Blob, options?:FileOptions & {model?:string;language?:string}): Promise<AIText>;
+  removeBackground(file:Blob, options?:FileOptions): Promise<ArrayBuffer>;
+  officePdf(file:Blob, options?:FileOptions): Promise<ArrayBuffer>;
+  compressPdf(file:Blob, options?:FileOptions & {level?:1|2|3}): Promise<ArrayBuffer>;
+  extractPdfText(file:Blob, options?:FileOptions): Promise<{text:string}>;
   searchTracks(q: string, options?: SearchOptions): Promise<LocalSearch<MusicRecord<"track">>>;
   searchArtists(q: string, options?: SearchOptions): Promise<LocalSearch<MusicRecord<"artist">>>;
   searchAlbums(q: string, options?: SearchOptions): Promise<LocalSearch<MusicRecord<"album">>>;

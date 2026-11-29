@@ -48,7 +48,29 @@ export class MelodiaClient {
   }
   async get(path, query, options = {}) { return (await this.request(path, { ...options, query })).data }
   async post(path, body, options = {}) { return (await this.request(path, { ...options, method: 'POST', body })).data }
-  async catalog(options = {}) { return this.get('/v1/api/catalog', {}, options) }
+  async catalog(options = {}) { return this.get('/v1/api/catalog', {category:options.category}, options) }
+  async categories(options = {}) { return this.get('/v1/api/categories', {}, options) }
+  async status(options = {}) { return this.get('/v1/api/status', {}, options) }
+  async requestHistory(options = {}) { return this.get('/v1/usage/requests', {projectId:options.projectId,limit:options.limit}, options) }
+  async models(options = {}) { return this.get('/v1/ai/models', {}, options) }
+  async chat(body, options = {}) { return this.post('/v1/ai/chat', body, options) }
+  async embeddings(body, options = {}) { return this.post('/v1/ai/embeddings', body, options) }
+  async translate(body, options = {}) { return this.post('/v1/tools/translate', body, options) }
+  async detectLanguage(text, options = {}) { return this.post('/v1/tools/detect-language', {text}, options) }
+  async languages(options = {}) { return this.get('/v1/tools/languages', {}, options) }
+  async scrapeSource(id, options = {}) { return this.get('/v1/tools/scrape-source', {id}, options) }
+  async #file(path, file, options = {}, query = {}) {
+    if (!(file instanceof Blob)) throw new TypeError('Expected a File or Blob')
+    if (file.size > 8*1024*1024) throw new RangeError('File exceeds 8 MiB')
+    const form = new FormData()
+    form.append('file', file, options.filename || file.name || 'input.bin')
+    return (await this.request(path, {...options,query,method:'POST',body:form})).data
+  }
+  async transcribe(file, options = {}) { return this.#file('/v1/ai/transcribe',file,options,{model:options.model,language:options.language}) }
+  async removeBackground(file, options = {}) { return this.#file('/v1/tools/remove-background',file,options) }
+  async officePdf(file, options = {}) { return this.#file('/v1/tools/office-pdf',file,options) }
+  async compressPdf(file, options = {}) { return this.#file('/v1/tools/pdf-compress',file,options,{level:options.level}) }
+  async extractPdfText(file, options = {}) { return this.#file('/v1/tools/pdf-text',file,options) }
   async searchTracks(q, options = {}) { return this.get('/v1/search/local-tracks', { q, limit: options.limit }, options) }
   async searchArtists(q, options = {}) { return this.get('/v1/search/local-artists', { q, limit: options.limit }, options) }
   async searchAlbums(q, options = {}) { return this.get('/v1/search/local-albums', { q, limit: options.limit }, options) }
