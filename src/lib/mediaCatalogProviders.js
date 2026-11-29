@@ -45,18 +45,18 @@ function createCatalog({env=process.env,http=axios,now=Date.now}={}){
   }
   return {provider:name,...r.value}
  }
- function itunes(path,params,s){
+ async function itunes(path,params,s){
   if(env.ITUNES_ENABLED!=='1')throw fail(503,'iTunes no configurado')
   return fetch('itunes','https://itunes.apple.com'+path,params,{},s,d=>{
    if(!Array.isArray(d?.results))throw new Error('Invalid store response')
    return {items:d.results.slice(0,25).map(apple)}
   })
  }
- function lyrics(path,params,s,normalize,cache=true){
+ async function lyrics(path,params,s,normalize,cache=true){
   if(env.LRCLIB_ENABLED!=='1'||!env.LRCLIB_CONTACT?.trim())throw fail(503,'LRCLIB no configurado')
   return fetch('lrclib','https://lrclib.net'+path,params,{'User-Agent':'MelodiaAPI/1.0 ('+env.LRCLIB_CONTACT+')'},s,normalize,{cache})
  }
- function youtube(path,params,s,normalize){
+ async function youtube(path,params,s,normalize){
   if(env.YOUTUBE_DATA_ENABLED!=='1'||!env.YOUTUBE_DATA_API_KEY)throw fail(503,'YouTube Data no configurado')
   return fetch('youtube-data','https://www.googleapis.com/youtube/v3/'+path,{...params,key:env.YOUTUBE_DATA_API_KEY},{},s,normalize)
  }
@@ -70,7 +70,7 @@ function createCatalog({env=process.env,http=axios,now=Date.now}={}){
    if(env.LRCLIB_LYRICS_AUTHORIZED!=='1')throw fail(503,'Redistribución de letras no habilitada')
    return lyrics('/api/get/'+id,{},s,d=>{if(!d||!Number.isSafeInteger(d.id))throw new Error('Invalid response');return {item:{...lyric(d),plainLyrics:str(d.plainLyrics,100000),syncedLyrics:str(d.syncedLyrics,100000)}}},false)
   },
-  steamPlayers:(id,s)=>{
+  steamPlayers:async(id,s)=>{
    if(env.STEAM_ENABLED!=='1')throw fail(503,'Steam no configurado')
    return fetch('steam','https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/',{appid:id},{},s,d=>{
     if(d?.response?.result!==1||count(d.response.player_count)===null)throw new Error('Invalid player count')
