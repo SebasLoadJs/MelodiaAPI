@@ -41,7 +41,7 @@ function fts(q){
  if(!words.length||words.length>12)throw fail(400,'Consulta inválida')
  return words.map(w=>'"'+w+'"*').join(' AND ')
 }
-function createCatalog({env=process.env}={}){
+function createCatalog({env=process.env,allowedKinds=kinds,validateId=(_kind,id)=>MBID.test(id)||QID.test(id)}={}){
  let db=null,identity=null
  function close(){if(db){db.close();db=null;identity=null}}
  function open(){
@@ -59,7 +59,7 @@ function createCatalog({env=process.env}={}){
   }catch{close();throw fail(503,'Índice local no disponible')}
  }
  function search(kind,q,limit=10){
-  if(!kinds.has(kind)||!Number.isInteger(limit)||limit<1||limit>25)throw fail(400,'Consulta inválida')
+  if(!allowedKinds.has(kind)||!Number.isInteger(limit)||limit<1||limit>25)throw fail(400,'Consulta inválida')
   const query=fts(q)
   try{
    const rows=open().prepare('SELECT r.data FROM records_fts JOIN records r ON r.rowid=records_fts.rowid WHERE records_fts MATCH ? AND r.kind=? ORDER BY bm25(records_fts), r.id LIMIT ?').all(query,kind,limit)
@@ -67,7 +67,7 @@ function createCatalog({env=process.env}={}){
   }catch(e){if(e.statusCode)throw e;throw fail(503,'Índice local no disponible')}
  }
  function detail(kind,id){
-  if(!kinds.has(kind)||typeof id!=='string'||(!MBID.test(id)&&!QID.test(id)))throw fail(400,'Identificador inválido')
+  if(!allowedKinds.has(kind)||typeof id!=='string'||!validateId(kind,id))throw fail(400,'Identificador inválido')
   try{
    const row=open().prepare('SELECT data FROM records WHERE kind=? AND id=?').get(kind,MBID.test(id)?id.toLowerCase():id)
    if(!row)throw fail(404,'No encontrado')

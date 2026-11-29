@@ -1086,6 +1086,42 @@
       "license": "CC0-1.0",
       "flag": "LOCAL_CATALOG_ENABLED",
       "reason": "Offline index of operator imported selected core data"
+    },
+    "/search/local-cities": {
+      "class": "geo-data",
+      "provider": "GeoNames",
+      "license": "CC-BY-4.0",
+      "reason": "Local dataset; attribution and applicable licence compliance required"
+    },
+    "/search/local-city": {
+      "class": "geo-data",
+      "provider": "GeoNames",
+      "license": "CC-BY-4.0",
+      "reason": "Local dataset; attribution and applicable licence compliance required"
+    },
+    "/search/local-countries": {
+      "class": "geo-data",
+      "provider": "GeoNames",
+      "license": "CC-BY-4.0",
+      "reason": "Local dataset; attribution and applicable licence compliance required"
+    },
+    "/search/local-country": {
+      "class": "geo-data",
+      "provider": "GeoNames",
+      "license": "CC-BY-4.0",
+      "reason": "Local dataset; attribution and applicable licence compliance required"
+    },
+    "/anime/offline-search": {
+      "class": "anime-data",
+      "provider": "Anime Offline Database",
+      "license": "ODbL-1.0 + DbCL-1.0",
+      "reason": "Local dataset; attribution and applicable licence compliance required"
+    },
+    "/anime/offline-detail": {
+      "class": "anime-data",
+      "provider": "Anime Offline Database",
+      "license": "ODbL-1.0 + DbCL-1.0",
+      "reason": "Local dataset; attribution and applicable licence compliance required"
     }
   }
 }

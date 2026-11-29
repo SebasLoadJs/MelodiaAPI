@@ -270,6 +270,24 @@
           "params": {
             "q": "Título"
           }
+        },
+        {
+          "name": "Offline anime",
+          "desc": "Busca anime con identificadores cruzados",
+          "path": "/anime/offline-search?q=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Título"
+          }
+        },
+        {
+          "name": "Offline anime detail",
+          "desc": "Ficha de anime del índice independiente",
+          "path": "/anime/offline-detail?id=",
+          "status": "ready",
+          "params": {
+            "id": "ID local"
+          }
         }
       ]
     },
@@ -1194,6 +1212,42 @@
           "params": {
             "kind": "track, artist, album, anime, manga, film, series o book",
             "id": "MBID o QID"
+          }
+        },
+        {
+          "name": "Local cities",
+          "desc": "Ciudades GeoNames y coordenadas",
+          "path": "/search/local-cities?q=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Ciudad"
+          }
+        },
+        {
+          "name": "Local city",
+          "desc": "Ficha ciudad GeoNames",
+          "path": "/search/local-city?id=",
+          "status": "ready",
+          "params": {
+            "id": "ID GeoNames"
+          }
+        },
+        {
+          "name": "Local countries",
+          "desc": "Busca países GeoNames",
+          "path": "/search/local-countries?q=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "País"
+          }
+        },
+        {
+          "name": "Local country",
+          "desc": "País por código ISO",
+          "path": "/search/local-country?id=",
+          "status": "ready",
+          "params": {
+            "id": "ISO alfa-2"
           }
         }
       ]

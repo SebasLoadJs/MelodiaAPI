@@ -26,6 +26,8 @@ function approved(path,env=process.env){
  if(!rule)return false
  if(rule.class==='platform'||rule.class==='local')return true
  if(rule.class==='native')return env[rule.flag]==='1'&&(p!=='/tools/audio-cover'||env.SHARP_ENABLED==='1')
+ if(rule.class==='geo-data')return require('./regionalCatalog').geoReady(env)
+ if(rule.class==='anime-data')return require('./regionalCatalog').animeReady(env)
  if(rule.class==='local-data')return env[rule.flag]==='1'&&Boolean(env.LOCAL_CATALOG_DB?.trim())
  if(rule.class==='open-data')return env[rule.flag]==='1'&&Boolean(env.OPEN_DATA_CONTACT?.trim())
  if(rule.class==='reviewed-source'){
