@@ -1,0 +1,54 @@
+(function(root,factory){
+ const api=factory()
+ if(typeof module==='object'&&module.exports)module.exports=api
+ else root.MelodiaPlayground=api
+})(typeof window!=='undefined'?window:globalThis,function(){
+ 'use strict'
+ const secret=name=>/^(api[-_]?key|x-api-key|media_token|authorization)$/i.test(name)
+ function request(operation,values={},bodyText='',file=null,origin){
+  if(!operation||!/^\/v1\/[a-zA-Z0-9/_-]+$/.test(operation.path)||!['GET','POST'].includes(operation.method))throw new Error('Operación no compatible')
+  const url=new URL(operation.path,origin)
+  if(url.origin!==new URL(origin).origin)throw new Error('Origen no permitido')
+  for(const p of operation.parameters||[]){
+   if(p.in!=='query'||secret(p.name))continue
+   const value=String(values[p.name]??'').trim()
+   if(!value&&p.required)throw new Error('Completa el parámetro '+p.name)
+   if(value)url.searchParams.set(p.name,value)
+  }
+  const headers={Accept:'application/json, application/octet-stream, image/*, audio/*, application/pdf'}
+  let body
+  const content=operation.requestBody?.content
+  if(operation.method==='POST'){
+   if(content?.['multipart/form-data']){
+    if(!file)throw new Error('Selecciona un archivo')
+    if(file.size>8*1024*1024)throw new Error('El archivo supera 8 MiB')
+    body=new FormData();body.append('file',file)
+   }else if(content?.['application/json']){
+    let parsed
+    try{parsed=JSON.parse(bodyText)}catch{throw new Error('JSON inválido')}
+    if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error('El cuerpo debe ser un objeto JSON')
+    for(const key of content['application/json'].schema?.required||[])if(!Object.hasOwn(parsed,key)||parsed[key]===null||parsed[key]==='')throw new Error('Completa el campo '+key)
+    body=JSON.stringify(parsed);headers['Content-Type']='application/json'
+   }else throw new Error('Formato de entrada no documentado')
+  }
+  return {url:url.href,method:operation.method,headers,body}
+ }
+ const shell=value=>"'"+String(value).replace(/'/g,"'\\''")+"'"
+ function curl(req){
+  const args=['curl','-X',req.method,shell(req.url),'-H','"Authorization: Bearer $MELODIA_API_KEY"']
+  if(typeof req.body==='string')args.push('-H',shell('Content-Type: application/json'),'--data-binary',shell(req.body))
+  else if(req.body)args.push('-F',shell('file=@/path/to/file'))
+  return args.join(' ')
+ }
+ function sample(schema={}){
+  if(schema.example!==undefined)return schema.example
+  if(schema.default!==undefined)return schema.default
+  if(schema.enum?.length)return schema.enum[0]
+  if(schema.type==='object'||schema.properties)return Object.fromEntries((schema.required||[]).map(k=>[k,sample(schema.properties?.[k]||{})]))
+  if(schema.type==='array')return Array.from({length:Math.min(schema.minItems||0,5)},()=>sample(schema.items||{}))
+  if(schema.type==='integer'||schema.type==='number')return schema.minimum??1
+  if(schema.type==='boolean')return false
+  return ''
+ }
+ return {request,curl,sample}
+})
