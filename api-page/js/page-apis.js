@@ -1,32 +1,6 @@
-(function () {
-  function escapeHtml(s) {
-    return window.MelodiaApp.escapeHtml(s);
-  }
-
-  function observeInView() {
-    if (!('IntersectionObserver' in window)) {
-      document
-        .querySelectorAll('.api-item, .category-section')
-        .forEach((el) => el.classList.add('in-view'));
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting) return;
-          entry.target.classList.add('in-view');
-          observer.unobserve(entry.target);
-        });
-      },
-      { threshold: 0.12 }
-    );
-
-    document
-      .querySelectorAll('.api-item:not(.in-view), .category-section:not(.in-view)')
-      .forEach((el) => observer.observe(el));
-  }
-
+(function(){
+'use strict'
+const notice=(message)=>{document.getElementById(document.getElementById('apiResponseModal').open?'playground-notice':'catalog-notice').textContent=String(message||'')};
   function setPlayTab(refs, tab) {
     if (!refs || !refs.tabs || !refs.panes) return;
     const next = String(tab || 'request');
@@ -35,11 +9,13 @@
       const active = btn.dataset.tab === next;
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      btn.tabIndex=active?0:-1;
     });
 
     refs.panes.forEach((pane) => {
       const active = pane.dataset.pane === next;
       pane.classList.toggle('active', active);
+      pane.hidden=!active;
       pane.setAttribute('aria-hidden', active ? 'false' : 'true');
     });
   }
@@ -49,7 +25,7 @@
     if (!headers || typeof headers.forEach !== 'function') return out;
     try {
       headers.forEach((value, key) => {
-        out[String(key)] = String(value);
+        if(!/^(authorization|cookie|set-cookie|x-api-key)$/i.test(key))out[String(key)] = String(value);
       });
     } catch {
       // ignore
@@ -60,41 +36,6 @@
   function isApiKeyParam(name) {
     const key = String(name || '').trim().toLowerCase();
     return key === 'apikey' || key === 'api_key' || key === 'api-key' || key === 'x-api-key';
-  }
-
-  function splitApiPath(apiPath) {
-    const raw = String(apiPath || '');
-    const idx = raw.indexOf('?');
-    if (idx < 0) return { path: raw, search: '' };
-    return {
-      path: raw.slice(0, idx),
-      search: raw.slice(idx + 1)
-    };
-  }
-
-  function getVisibleParams(apiPath) {
-    const parts = splitApiPath(apiPath);
-    const params = new URLSearchParams(parts.search || '');
-    return Array.from(new Set(Array.from(params.keys()).filter((key) => !isApiKeyParam(key))));
-  }
-
-  function buildApiUrl(apiPath, params) {
-    const parts = splitApiPath(apiPath);
-    const out = new URLSearchParams();
-
-    if (params && typeof params.forEach === 'function') {
-      params.forEach((value, key) => {
-        if (!isApiKeyParam(key)) out.append(key, value);
-      });
-    } else {
-      const original = new URLSearchParams(parts.search || '');
-      original.forEach((value, key) => {
-        if (!isApiKeyParam(key)) out.append(key, value);
-      });
-    }
-
-    const query = out.toString();
-    return `${window.location.origin}${parts.path}${query ? `?${query}` : ''}`;
   }
 
   function renderHeadersDump(refs, payload) {
@@ -117,344 +58,6 @@
     ].join('\n');
 
     refs.headers.textContent = text;
-  }
-
-  function toSlug(input) {
-    return String(input || '')
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9\s-]/g, '')
-      .replace(/\s+/g, '-')
-      .replace(/-+/g, '-')
-      .replace(/^-|-$/g, '')
-      .slice(0, 56);
-  }
-
-  function ensureCategoryRail(apiContent) {
-    if (!apiContent) return null;
-    const section = apiContent.closest('.api-section');
-    if (!section) return null;
-
-    let rail = section.querySelector('#apiCategoryRail');
-    if (!rail) {
-      rail = document.createElement('div');
-      rail.id = 'apiCategoryRail';
-      rail.className = 'category-rail';
-      section.insertBefore(rail, apiContent);
-    }
-    return rail;
-  }
-
-  const HUB_FILTERS = [
-    { id: 'all', label: 'Todo', icon: 'fas fa-compass' },
-    { id: 'ready', label: 'Configuradas', icon: 'fas fa-circle-check' },
-    { id: 'download', label: 'Download', icon: 'fas fa-download' },
-    { id: 'ai', label: 'AI', icon: 'fas fa-brain' },
-    { id: 'search', label: 'Search', icon: 'fas fa-magnifying-glass' },
-    { id: 'tools', label: 'Tools', icon: 'fas fa-screwdriver-wrench' },
-    { id: 'image', label: 'Image', icon: 'fas fa-image' },
-    { id: 'random', label: 'Random', icon: 'fas fa-shuffle' }
-  ];
-
-  function collectHubItems(categories) {
-    const out = [];
-    (Array.isArray(categories) ? categories : []).forEach((category, categoryIndex) => {
-      const categoryName = String((category && category.name) || `Categoria ${categoryIndex + 1}`);
-      const items = Array.isArray(category && category.items) ? category.items : [];
-      items.forEach((item, itemIndex) => {
-        const path = String((item && item.path) || '').trim();
-        const status = String((item && item.status) || 'ready').toLowerCase();
-        const name = String((item && item.name) || `Endpoint ${itemIndex + 1}`);
-        const desc = String((item && item.desc) || '');
-        const hasParams = path.includes('?');
-        const tags = `${name} ${desc} ${categoryName} ${path}`.toLowerCase();
-
-        out.push({
-          id: `${toSlug(categoryName)}-${toSlug(name)}-${itemIndex + 1}`,
-          name,
-          desc,
-          path,
-          status,
-          categoryName,
-          categoryIndex,
-          hasParams,
-          tags
-        });
-      });
-    });
-    return out;
-  }
-
-  function matchesHubFilter(mode, item) {
-    const m = String(mode || 'all').toLowerCase();
-    if (m === 'all') return true;
-
-    const path = String(item && item.path ? item.path : '').toLowerCase();
-    const status = String(item && item.status ? item.status : '').toLowerCase();
-    const tags = String(item && item.tags ? item.tags : '').toLowerCase();
-
-    if (m === 'ready') return status === 'configured';
-    if (m === 'download') return path.startsWith('/download/') || tags.includes('downloader');
-    if (m === 'ai') return path.startsWith('/ai/');
-    if (m === 'search') return path.startsWith('/search/');
-    if (m === 'tools') return path.startsWith('/tools/');
-    if (m === 'image') return path.startsWith('/imagecreator/') || tags.includes('image');
-    if (m === 'random') return path.startsWith('/random/');
-    return true;
-  }
-
-  function endpointTrendScore(item) {
-    const path = String(item && item.path ? item.path : '').toLowerCase();
-    const name = String(item && item.name ? item.name : '').toLowerCase();
-    const status = String(item && item.status ? item.status : '').toLowerCase();
-
-    let score = 0;
-    if (status === 'configured') score += 2;
-    if (path.startsWith('/download/')) score += 4;
-    if (path.startsWith('/ai/')) score += 3;
-    if (path.startsWith('/search/')) score += 2;
-    if (path.startsWith('/tools/')) score += 1;
-    if (name.includes('youtube') || name.includes('tiktok')) score += 3;
-    if (name.includes('spotify') || name.includes('gdrive')) score += 2;
-    return score;
-  }
-
-  function ensureHubBoard(apiContent) {
-    if (!apiContent) return null;
-    const section = apiContent.closest('.api-section');
-    if (!section) return null;
-
-    let board = section.querySelector('#apiHubBoard');
-    if (!board) {
-      board = document.createElement('section');
-      board.id = 'apiHubBoard';
-      board.className = 'hub-board';
-      const rail = section.querySelector('#apiCategoryRail');
-      if (rail && rail.parentNode === section) section.insertBefore(board, rail);
-      else section.insertBefore(board, apiContent);
-    }
-    return board;
-  }
-
-  function renderHubBoard(board, hubItems, activeFilter, handlers) {
-    if (!board) return;
-    const list = Array.isArray(hubItems) ? hubItems : [];
-    const categories = new Set(list.map((x) => String(x.categoryName || ''))).size;
-    const ready = list.filter((x) => String(x.status || '').toLowerCase() === 'configured').length;
-    const withParams = list.filter((x) => !!x.hasParams).length;
-
-    const trending = list
-      .slice()
-      .sort((a, b) => endpointTrendScore(b) - endpointTrendScore(a) || a.name.localeCompare(b.name))
-      .slice(0, 6);
-
-    const chips = HUB_FILTERS.map((chip) => {
-      const active = String(activeFilter || 'all') === chip.id;
-      return `<button class="hub-filter-chip ${active ? 'active' : ''}" type="button" data-filter="${escapeHtml(chip.id)}"><i class="${escapeHtml(chip.icon)}"></i><span>${escapeHtml(chip.label)}</span></button>`;
-    }).join('');
-
-    const trendButtons = trending.length
-      ? trending
-          .map((item) => `<button class="hub-trend-btn" type="button" data-term="${escapeHtml(item.name)}" title="${escapeHtml(item.path)}"><span>${escapeHtml(item.name)}</span><small>${escapeHtml(item.categoryName)}</small></button>`)
-          .join('')
-      : '<div class="hub-trend-empty">Sin datos.</div>';
-
-    board.innerHTML = `
-      <div class="hub-board-top">
-        <div class="hub-board-main">
-          <p class="hub-kicker">API Hub</p>
-          <h3 class="hub-title">Explora las APIs</h3>
-          <p class="hub-sub">Filtra por tipo, explora operaciones sugeridas y salta directo al playground.</p>
-          <div class="hub-metrics">
-            <article class="hub-metric"><span>Endpoints</span><strong>${list.length}</strong></article>
-            <article class="hub-metric"><span>Configuradas</span><strong>${ready}</strong></article>
-            <article class="hub-metric"><span>Categorias</span><strong>${categories}</strong></article>
-            <article class="hub-metric"><span>Con params</span><strong>${withParams}</strong></article>
-          </div>
-        </div>
-        <aside class="hub-board-side">
-          <p class="hub-side-title">Sugerencias</p>
-          <div class="hub-trend-list">${trendButtons}</div>
-        </aside>
-      </div>
-      <div class="hub-filter-row">${chips}</div>
-    `;
-
-    board.querySelectorAll('.hub-filter-chip').forEach((chip) => {
-      chip.addEventListener('click', () => {
-        const id = chip.getAttribute('data-filter') || 'all';
-        if (handlers && typeof handlers.onFilter === 'function') handlers.onFilter(id);
-      });
-    });
-
-    board.querySelectorAll('.hub-trend-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const term = btn.getAttribute('data-term') || '';
-        if (handlers && typeof handlers.onSearch === 'function') handlers.onSearch(term);
-      });
-    });
-  }
-
-  function setupCategoryRail(rail, categories) {
-    if (!rail) return;
-    const list = Array.isArray(categories) ? categories : [];
-    if (!list.length) {
-      rail.innerHTML = '';
-      return;
-    }
-
-    rail.innerHTML = list
-      .map((c, idx) => {
-        const icon = escapeHtml(c && c.icon ? c.icon : 'fas fa-layer-group');
-        const name = escapeHtml(c && c.name ? c.name : `Categoria ${idx + 1}`);
-        const id = escapeHtml(c && c.id ? c.id : '');
-        return `<button class="category-rail-chip ${idx === 0 ? 'active' : ''}" type="button" data-target="${id}"><i class="${icon}"></i><span>${name}</span></button>`;
-      })
-      .join('');
-
-    const prefersReduced = !!(
-      window.matchMedia &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    );
-
-    const chips = Array.from(rail.querySelectorAll('.category-rail-chip'));
-    chips.forEach((chip) => {
-      chip.addEventListener('click', () => {
-        const targetId = chip.dataset.target;
-        const target = targetId ? document.getElementById(targetId) : null;
-        if (!target) return;
-        target.scrollIntoView({
-          behavior: prefersReduced ? 'auto' : 'smooth',
-          block: 'start',
-          inline: 'nearest'
-        });
-      });
-    });
-
-    if ('IntersectionObserver' in window) {
-      const io = new IntersectionObserver(
-        (entries) => {
-          let activeId = null;
-          entries.forEach((entry) => {
-            if (!entry.isIntersecting) return;
-            activeId = entry.target && entry.target.id ? entry.target.id : null;
-          });
-          if (!activeId) return;
-          chips.forEach((chip) => {
-            chip.classList.toggle('active', chip.dataset.target === activeId);
-          });
-        },
-        { root: null, threshold: 0.2, rootMargin: '-24% 0px -58% 0px' }
-      );
-
-      list.forEach((c) => {
-        try {
-          const target = c && c.id ? document.getElementById(c.id) : null;
-          if (target) io.observe(target);
-        } catch {
-          // ignore
-        }
-      });
-    }
-  }
-
-  function syntaxHighlight(json) {
-    const clean = String(json || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
-
-    return clean.replace(
-      /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,
-      function (match) {
-        let cls = 'json-number';
-        if (/^"/.test(match)) {
-          if (/:$/.test(match)) cls = 'json-key';
-          else cls = 'json-string';
-        } else if (/true|false/.test(match)) cls = 'json-boolean';
-        else if (/null/.test(match)) cls = 'json-null';
-        return '<span class="' + cls + '">' + match + '</span>';
-      }
-    );
-  }
-
-  function addCodeFolding(container) {
-    const lines = container.innerHTML.split('\n');
-    if (lines.length < 18) return;
-
-    let out = '';
-    let inObject = false;
-    let lvl = 0;
-
-    for (const line of lines) {
-      if (line.includes('{') && !line.includes('}')) {
-        if (!inObject) {
-          out += `<div class="code-fold-trigger" data-folded="false">${line}</div>`;
-          out += '<div class="code-fold-content">';
-          inObject = true;
-          lvl = 1;
-        } else {
-          out += line + '\n';
-          lvl += 1;
-        }
-        continue;
-      }
-
-      if (line.includes('}') && !line.includes('{')) {
-        lvl -= 1;
-        if (lvl === 0 && inObject) {
-          out += line + '\n';
-          out += '</div>';
-          inObject = false;
-        } else {
-          out += line + '\n';
-        }
-        continue;
-      }
-
-      out += line + '\n';
-    }
-
-    container.innerHTML = out;
-    container.querySelectorAll('.code-fold-trigger').forEach((trigger) => {
-      trigger.addEventListener('click', () => {
-        const content = trigger.nextElementSibling;
-        if (!content || !content.classList.contains('code-fold-content')) return;
-
-        const folded = trigger.getAttribute('data-folded') === 'true';
-        if (folded) {
-          content.style.display = 'block';
-          content.style.maxHeight = '0';
-          setTimeout(() => {
-            content.style.maxHeight = content.scrollHeight + 'px';
-            trigger.setAttribute('data-folded', 'false');
-            trigger.classList.remove('folded');
-          }, 10);
-          setTimeout(() => {
-            content.style.maxHeight = '';
-          }, 320);
-        } else {
-          content.style.maxHeight = content.scrollHeight + 'px';
-          setTimeout(() => {
-            content.style.maxHeight = '0';
-          }, 10);
-          setTimeout(() => {
-            content.style.display = 'none';
-            trigger.setAttribute('data-folded', 'true');
-            trigger.classList.add('folded');
-          }, 320);
-        }
-      });
-
-      const content = trigger.nextElementSibling;
-      if (content && content.classList.contains('code-fold-content')) {
-        const lineCount = content.innerHTML.split('\n').length - 1;
-        const ind = document.createElement('span');
-        ind.className = 'fold-indicator';
-        ind.innerHTML = `<i class="fas fa-chevron-down"></i> ${lineCount} lines`;
-        trigger.appendChild(ind);
-      }
-    });
   }
 
   function setApiValidation(refs, level, message) {
@@ -528,7 +131,7 @@
       const response=await fetch(request.url,{method:request.method,headers:request.headers,body:request.body,credentials:'same-origin',redirect:'error',signal:controller.signal})
       const type=(response.headers.get('content-type')||'').split(';')[0].toLowerCase()
       const bytes=await readLimited(response,20*1024*1024)
-      if(controller.signal.aborted)return
+      if(controller.signal.aborted||activeRequest!==controller)return
       renderHeadersDump(refs,{request:{method:request.method,url:request.url,headers:request.headers},response:{status:response.status,headers:getHeaderMap(response.headers)}})
       const summary='HTTP '+response.status+' · '+Math.round(performance.now()-started)+' ms · '+(response.headers.get('x-credits-used')||'0')+' créditos · '+(response.headers.get('x-request-id')||'sin request ID')
       setApiValidation(refs,response.ok?'info':'error',summary)
@@ -574,39 +177,12 @@
     }
   }
 
-  function initCopyButtons() {
-    const copyToClipboard = (elementId, buttonId) => {
-      const element = document.getElementById(elementId);
-      if (!element) return;
-      const text = element.textContent || '';
-      navigator.clipboard
-        .writeText(text)
-        .then(() => {
-          const btn = buttonId ? document.getElementById(buttonId) : null;
-          if (btn) {
-            btn.innerHTML = '<i class="fas fa-check"></i>';
-            btn.classList.add('copy-success');
-            setTimeout(() => {
-              btn.innerHTML = '<i class="far fa-copy"></i>';
-              btn.classList.remove('copy-success');
-            }, 1400);
-          }
-          window.MelodiaApp.showToast('Copied to clipboard', 'success');
-        })
-        .catch((err) => {
-          window.MelodiaApp.showToast('Copy failed: ' + String(err && err.message ? err.message : err), 'error');
-        });
-    };
-
-    const btnEndpoint = document.getElementById('copyEndpoint');
-    if (btnEndpoint) btnEndpoint.addEventListener('click', () => copyToClipboard('apiEndpoint', 'copyEndpoint'));
-    const btnResp = document.getElementById('copyResponse');
-    if (btnResp) btnResp.addEventListener('click', () => copyToClipboard('apiResponseContent', 'copyResponse'));
-    const btnHeaders = document.getElementById('copyHeaders');
-    if (btnHeaders) btnHeaders.addEventListener('click', () => copyToClipboard('apiHeadersContent', 'copyHeaders'));
+  function initCopyButtons(){
+    for(const [id,target] of [['copyEndpoint','apiEndpoint'],['copyResponse','apiResponseContent'],['copyHeaders','apiHeadersContent']]){
+      document.getElementById(id).addEventListener('click',async()=>{try{await navigator.clipboard.writeText(document.getElementById(target).textContent);notice('Copiado.')}catch{notice('No se pudo copiar. Selecciona el texto manualmente.')}})
+    }
   }
-
-  window.MelodiaApp.ready.then(async () => {
+  async function init(){
     const apiContent = document.getElementById('apiContent');
     if (!apiContent) return;
 
@@ -629,34 +205,13 @@
           return operation?[{...item,desc:item.description,contract:{...operation,path:item.versionedPath,method:item.method},status:item.availability}]:[];
         })
       })).filter(p=>p.items.length)};
-    } catch (e) {
-      const msg = e && e.message ? e.message : 'Failed to load settings';
-      window.MelodiaApp.showToast(msg, 'error');
-      apiContent.innerHTML = `
-        <div class="no-results-message">
-          <i class="fas fa-triangle-exclamation"></i>
-          <p>No se pudo cargar las APIs</p>
-          <p class="small" style="color: var(--text-muted);">${escapeHtml(msg)}</p>
-          <button class="btn btn-primary" id="retryLoadApis" type="button"><i class="fas fa-sync-alt"></i> Reintentar</button>
-        </div>
-      `;
-
-      const retry = document.getElementById('retryLoadApis');
-      if (retry) retry.addEventListener('click', () => location.reload());
-      return;
-    }
-
-    if (!settings.categories || !settings.categories.length) {
-      apiContent.innerHTML = `
-        <div class="no-results-message">
-          <i class="fas fa-database"></i>
-          <p>No API categories found</p>
-          <button class="btn btn-primary" onclick="location.reload()"><i class="fas fa-sync-alt"></i> Refresh</button>
-        </div>
-      `;
-      return;
-    }
-
+    }catch(e){
+      apiContent.replaceChildren();
+      const message=document.createElement('p');message.textContent='No se pudo cargar el catálogo.';
+      const retry=document.createElement('button');retry.type='button';retry.className='portal-button secondary';retry.textContent='Reintentar';retry.onclick=()=>location.reload();
+      apiContent.append(message,retry);return;
+    }finally{apiContent.setAttribute('aria-busy','false')}
+    if(!settings.categories.length){apiContent.textContent='No hay operaciones configuradas.';return}
     apiContent.replaceChildren();
     apiContent.classList.add('melodia-product-catalog');
     const products=settings.categories;
@@ -699,8 +254,8 @@
         if(!items.length)continue;
         count+=items.length;
         const section=element('section','catalog-product');section.id='product-'+product.id;
-        const top=element('div','catalog-product-head'),name=element('h2','',product.name),icon=element('i','fas '+product.icon);
-        icon.setAttribute('aria-hidden','true');name.prepend(icon);top.append(name,element('span','catalog-muted',items.length+' operaciones'));
+        const top=element('div','catalog-product-head'),name=element('h2','',product.name);
+        top.append(name,element('span','catalog-muted',items.length+' operaciones'));
         section.append(top,element('p','catalog-muted',product.description));
         const grid=element('div','catalog-operation-grid');
         for(const item of items){
@@ -710,7 +265,7 @@
           const actions=element('div','catalog-op-actions');
           const open=element('button','btn get-api-btn','Ver y probar');open.type='button';open.dataset.apiPath=item.path;
           const share=element('button','btn catalog-share','Copiar enlace');share.type='button';
-          share.onclick=async()=>{try{const url=new URL('/apis',location.origin);url.searchParams.set('operation',item.operationId);await navigator.clipboard.writeText(url.href);window.MelodiaApp.showToast('Enlace copiado','success')}catch{window.MelodiaApp.showToast('No se pudo copiar','error')}};
+          share.onclick=async()=>{try{const url=new URL('/apis',location.origin);url.searchParams.set('operation',item.operationId);await navigator.clipboard.writeText(url.href);notice('Enlace copiado','success')}catch{notice('No se pudo copiar','error')}};
           actions.append(open,share);
           card.append(row,element('h3','',item.name),element('p','catalog-muted',item.desc),path,element('p','catalog-schema',item.schemaStatus==='specific'?'Contrato específico · Salud sin verificar':'Contrato genérico · Salud sin verificar'),actions);
           grid.append(card);
@@ -724,11 +279,14 @@
     [productFilter,methodFilter,outputFilter].forEach(input=>input.addEventListener('change',render));
     searchInput?.addEventListener('input',render);
     clearSearch?.addEventListener('click',()=>{searchInput.value='';searchInput.focus();render()});
+    const hash=location.hash.slice(1);
+    if(hash.startsWith('product-')&&products.some(p=>'product-'+p.id===hash))productFilter.value=hash.slice(8);
     render();
 
     // Opening documentation never executes a billable operation.
     const modalEl=document.getElementById('apiResponseModal');
-    modalEl.addEventListener('hidden.bs.modal',()=>{
+    document.getElementById('closePlayground').onclick=()=>modalEl.close();
+    modalEl.addEventListener('close',()=>{
       const old=activeRequest;activeRequest=null;old?.abort();clearPreview();
     });
     document.addEventListener('click',event=>{
@@ -736,11 +294,15 @@
       if(!button)return;
       const item=settings.categories.flatMap(c=>c.items).find(i=>i.path===button.dataset.apiPath);
       if(!item?.contract)return;
-      const modal=bootstrap.Modal.getOrCreateInstance(modalEl);
+      const previousFocus=button;modalEl.addEventListener('close',()=>previousFocus.focus(),{once:true});
       const byId=id=>document.getElementById(id);
       const refs={label:byId('apiResponseModalLabel'),desc:byId('apiResponseModalDesc'),content:byId('apiResponseContent'),container:byId('responseContainer'),endpoint:byId('apiEndpoint'),spinner:byId('apiResponseLoading'),queryInputContainer:byId('apiQueryInputContainer'),submitBtn:byId('submitQueryBtn'),cancelBtn:byId('cancelApiBtn'),headers:byId('apiHeadersContent'),tabs:Array.from(document.querySelectorAll('#apiPlayTabs .play-tab')),panes:Array.from(document.querySelectorAll('.playground-pane'))};
-      refs.tabs.forEach(btn=>{btn.onclick=()=>setPlayTab(refs,btn.dataset.tab||'request')});
+      refs.tabs.forEach((btn,i)=>{
+        btn.onclick=()=>setPlayTab(refs,btn.dataset.tab||'request');
+        btn.onkeydown=e=>{const keys=['ArrowLeft','ArrowRight','Home','End'];if(!keys.includes(e.key))return;e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?refs.tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+refs.tabs.length)%refs.tabs.length;refs.tabs[n].click();refs.tabs[n].focus()};
+      });
       setPlayTab(refs,'request');
+      document.getElementById('playground-notice').textContent='';
       refs.label.textContent=item.name;
       refs.desc.textContent=item.desc||'';
       const example=byId('apiExampleContent');
@@ -798,7 +360,6 @@
       language.addEventListener('change',update);
       const copy=document.createElement('button');copy.type='button';copy.className='btn btn-outline-secondary';copy.textContent='Copiar código';
       copy.onclick=async()=>{try{await navigator.clipboard.writeText(window.MelodiaPlayground[language.value](build(true)));error.textContent='Ejemplo copiado (sin clave real).'}catch(e){error.textContent=e.message}};
-      refs.queryInputContainer.addEventListener('input',update,{once:true});
       for(const input of fields.values())input.addEventListener('input',update);
       editor?.addEventListener('input',update);
       file?.addEventListener('change',update);
@@ -808,15 +369,17 @@
       };
       refs.cancelBtn.onclick=()=>activeRequest?.abort();
       renderHeadersDump(refs,{request:{method:item.method,url:item.versionedPath,headers:{}},response:{}});
-      modal.show();
+      modalEl.showModal();
     });
 
     const initial=new URLSearchParams(location.search).get('operation');
     if(initial){
+      productFilter.value='all';render();
       const item=operations.find(i=>i.operationId===initial);
       const button=item&&[...results.querySelectorAll('.get-api-btn')].find(b=>b.dataset.apiPath===item.path);
       if(button)button.click();
-      else window.MelodiaApp.showToast('Operación no disponible en el catálogo actual','error');
+      else notice('Operación no disponible en el catálogo actual','error');
     }
-  });
+  }
+  init().catch(()=>notice('No se pudo inicializar el catálogo.'))
 })();
