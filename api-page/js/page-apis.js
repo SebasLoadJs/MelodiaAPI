@@ -614,17 +614,21 @@
 
     let settings;
     try {
-      settings = await window.MelodiaApp.whenSettings();
-      const response=await fetch('/openapi.json',{credentials:'same-origin',redirect:'error'});
-      if(!response.ok)throw new Error('No se pudo cargar el contrato API');
-      const spec=await response.json();
-      settings={...settings,categories:(settings.categories||[]).map(c=>({...c,items:(c.items||[]).flatMap(item=>{
-        const method=String(item.method||'GET').toUpperCase();
-        const path=item.versionedPath||'/v1'+splitApiPath(item.path).path;
-        const operation=spec.paths?.[path]?.[method.toLowerCase()];
-        if(!operation)return [];
-        return [{...item,method,versionedPath:path,contract:{...operation,path,method},status:item.availability||'unknown'}];
-      })})).filter(c=>c.items.length)};
+      const [catalogResponse,specResponse]=await Promise.all([
+        fetch('/v1/api/catalog',{credentials:'same-origin',redirect:'error'}),
+        fetch('/openapi.json',{credentials:'same-origin',redirect:'error'})
+      ]);
+      if(!catalogResponse.ok||!specResponse.ok)throw new Error('No se pudo cargar el catálogo');
+      const envelope=await catalogResponse.json(),spec=await specResponse.json(),catalog=envelope.data;
+      if(!envelope.success||!Array.isArray(catalog?.products))throw new Error('Catálogo inválido');
+      const items=new Map((catalog.categories||[]).flatMap(c=>c.items).map(i=>[i.operationId,i]));
+      settings={categories:catalog.products.map(product=>({
+        ...product,items:product.operations.flatMap(id=>{
+          const item=items.get(id);
+          const operation=item&&spec.paths?.[item.versionedPath]?.[item.method.toLowerCase()];
+          return operation?[{...item,desc:item.description,contract:{...operation,path:item.versionedPath,method:item.method},status:item.availability}]:[];
+        })
+      })).filter(p=>p.items.length)};
     } catch (e) {
       const msg = e && e.message ? e.message : 'Failed to load settings';
       window.MelodiaApp.showToast(msg, 'error');
@@ -653,248 +657,74 @@
       return;
     }
 
-    apiContent.innerHTML = '';
-    const renderedCategories = [];
-
-    settings.categories.forEach((category, categoryIndex) => {
-      const items = Array.isArray(category.items) ? category.items.slice() : [];
-      items.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
-
-      const categoryElement = document.createElement('div');
-      categoryElement.className = 'category-section';
-      categoryElement.style.transitionDelay = `${categoryIndex * 0.08}s`;
-      categoryElement.id = `api-cat-${toSlug(category && category.name ? category.name : `cat-${categoryIndex + 1}`) || (categoryIndex + 1)}`;
-      categoryElement.dataset.categoryKey = toSlug(category && category.name ? category.name : `cat-${categoryIndex + 1}`);
-
-      renderedCategories.push({
-        id: categoryElement.id,
-        name: category && category.name ? category.name : `Categoria ${categoryIndex + 1}`,
-        icon: category && category.icon ? category.icon : 'fas fa-layer-group'
-      });
-
-      const categoryHeader = document.createElement('h3');
-      categoryHeader.className = 'category-header';
-      categoryHeader.textContent = category.name;
-      if (category.icon) {
-        const icon = document.createElement('i');
-        icon.className = category.icon;
-        icon.style.color = 'var(--primary-color)';
-        categoryHeader.prepend(icon);
-      }
-      categoryElement.appendChild(categoryHeader);
-
-      if (category.image) {
-        const img = document.createElement('img');
-        img.src = category.image;
-        img.alt = `${category.name} category`;
-        img.className = 'category-image';
-        categoryElement.appendChild(img);
-      }
-
-      const itemsRow = document.createElement('div');
-      itemsRow.className = 'row';
-
-      items.forEach((item, index) => {
-        const itemStatus = String(item && item.status ? item.status : 'ready').toLowerCase();
-        const itemPath = String(item && item.path ? item.path : '').toLowerCase();
-        const itemCategoryName = String(category && category.name ? category.name : '');
-
-        const itemCol = document.createElement('div');
-        itemCol.className = 'col-md-6 col-lg-4 api-item stagger-item';
-        itemCol.dataset.name = item.name;
-        itemCol.dataset.desc = item.desc;
-        itemCol.dataset.category = category.name;
-        itemCol.dataset.categoryKey = toSlug(itemCategoryName);
-        itemCol.dataset.status = itemStatus;
-        itemCol.dataset.path = itemPath;
-        itemCol.dataset.tags = `${String(item && item.name ? item.name : '')} ${String(item && item.desc ? item.desc : '')} ${itemCategoryName} ${itemPath}`.toLowerCase();
-        itemCol.style.transitionDelay = `${index * 0.035}s`;
-        itemCol.style.animationDelay = `${index * 0.045}s`;
-
-        const card = document.createElement('div');
-        card.className = 'hero-section api-card';
-
-        const info = document.createElement('div');
-        const title = document.createElement('h5');
-        title.className = 'mb-0';
-        title.textContent = item.name;
-        const desc = document.createElement('p');
-        desc.className = 'text-muted mb-0';
-        desc.textContent = item.desc;
-        info.appendChild(title);
-        info.appendChild(desc);
-
-        const actions = document.createElement('div');
-        actions.className = 'api-actions';
-
-        const getBtn = document.createElement('button');
-        getBtn.className = 'btn get-api-btn';
-        getBtn.type = 'button';
-        getBtn.textContent = item.method || 'GET';
-        getBtn.dataset.apiPath = item.path;
-        getBtn.dataset.apiName = item.name;
-        getBtn.dataset.apiDesc = item.desc;
-        actions.appendChild(getBtn);
-
-        const statusIndicator = document.createElement('div');
-        statusIndicator.className = 'api-status';
-        const status = itemStatus;
-        let statusClass;
-        let statusIcon;
-        let statusTooltip;
-
-        if (status === 'error') {
-          statusClass = 'status-error';
-          statusIcon = 'fa-exclamation-triangle';
-          statusTooltip = 'API has errors';
-        } else if (status === 'update') {
-          statusClass = 'status-update';
-          statusIcon = 'fa-arrow-up';
-          statusTooltip = 'Updates available';
-        } else {
-          statusClass = 'status-ready';
-          statusIcon = 'fa-circle';
-          statusTooltip = 'Configurado; salud no verificada';
-        }
-
-        statusIndicator.classList.add(statusClass);
-        statusIndicator.setAttribute('title', statusTooltip);
-        statusIndicator.setAttribute('data-bs-toggle', 'tooltip');
-        statusIndicator.setAttribute('data-bs-placement', 'left');
-
-        const si = document.createElement('i');
-        si.className = `fas ${statusIcon}`;
-        const st = document.createElement('span');
-        st.textContent = status;
-        statusIndicator.appendChild(si);
-        statusIndicator.appendChild(st);
-        actions.appendChild(statusIndicator);
-
-        card.appendChild(info);
-        card.appendChild(actions);
-        itemCol.appendChild(card);
-        itemsRow.appendChild(itemCol);
-      });
-
-      categoryElement.appendChild(itemsRow);
-      apiContent.appendChild(categoryElement);
-    });
-
-    setupCategoryRail(ensureCategoryRail(apiContent), renderedCategories);
-    try { window.MelodiaApp.emit('apis:rendered', { categories: renderedCategories.length }); } catch {}
-
-    // Tooltips
-    try {
-      const tooltipTriggerList = [].slice.call(
-        document.querySelectorAll('[data-bs-toggle="tooltip"]')
-      );
-      tooltipTriggerList.forEach((el) => new bootstrap.Tooltip(el));
-    } catch {
-      // ignore
+    apiContent.replaceChildren();
+    apiContent.classList.add('melodia-product-catalog');
+    const products=settings.categories;
+    const operations=products.flatMap(p=>p.items);
+    const element=(tag,cls,value)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(value!==undefined)node.textContent=value;return node};
+    const intro=element('section','catalog-intro');
+    const eyebrow=element('p','catalog-eyebrow','DEVELOPER PLATFORM');
+    const heading=element('h1','','Catálogo de APIs');
+    const sub=element('p','catalog-muted','Explora operaciones por producto, consulta su contrato y prueba una solicitud cuando estés listo.');
+    const metrics=element('div','catalog-metrics');
+    for(const [number,label] of [[products.length,'Productos'],[operations.length,'Operaciones configuradas'],[operations.filter(i=>i.schemaStatus==='specific').length,'Contratos específicos']]){
+      const metric=element('div','catalog-metric');metric.append(element('strong','',String(number)),element('span','',label));metrics.append(metric);
     }
-
-    const hubItems = collectHubItems(settings.categories);
-    let activeHubFilter = 'all';
-
-    // Search + Hub filters
-    const searchInput = document.getElementById('searchInput');
-    const clearSearchBtn = document.getElementById('clearSearch');
-    const clearBtn = () => {
-      if (!searchInput || !clearSearchBtn) return;
-      const has = String(searchInput.value || '').trim().length > 0;
-      clearSearchBtn.style.opacity = has ? '1' : '0';
-      clearSearchBtn.style.pointerEvents = has ? 'auto' : 'none';
-    };
-
-    const applyCatalogFilters = () => {
-      const term = String(searchInput && searchInput.value ? searchInput.value : '').toLowerCase().trim();
-      clearBtn();
-
-      const apiItems = document.querySelectorAll('.api-item');
-      const categoryCount = {};
-
-      apiItems.forEach((item) => {
-        const meta = {
-          name: String(item.getAttribute('data-name') || '').toLowerCase(),
-          desc: String(item.getAttribute('data-desc') || '').toLowerCase(),
-          category: String(item.getAttribute('data-category') || '').toLowerCase(),
-          status: String(item.getAttribute('data-status') || '').toLowerCase(),
-          path: String(item.getAttribute('data-path') || '').toLowerCase(),
-          tags: String(item.getAttribute('data-tags') || '').toLowerCase()
-        };
-
-        const termMatch = !term || meta.name.includes(term) || meta.desc.includes(term) || meta.category.includes(term) || meta.tags.includes(term) || meta.path.includes(term);
-        const filterMatch = matchesHubFilter(activeHubFilter, meta);
-        const match = termMatch && filterMatch;
-
-        if (match) {
-          item.style.display = '';
-          if (term) {
-            item.classList.add('search-match');
-            setTimeout(() => item.classList.remove('search-match'), 650);
-          }
-          const key = String(item.getAttribute('data-category-key') || '').toLowerCase();
-          categoryCount[key] = (categoryCount[key] || 0) + 1;
-        } else {
-          item.style.display = 'none';
-        }
-      });
-
-      document.querySelectorAll('.category-section').forEach((section) => {
-        const key = String(section.getAttribute('data-category-key') || '').toLowerCase();
-        section.style.display = (categoryCount[key] || 0) > 0 ? '' : 'none';
-      });
-
-      const rail = document.getElementById('apiCategoryRail');
-      if (rail) {
-        rail.querySelectorAll('.category-rail-chip').forEach((chip) => {
-          const target = chip.dataset.target ? document.getElementById(chip.dataset.target) : null;
-          const visible = !!(target && target.style.display !== 'none');
-          chip.classList.toggle('is-hidden', !visible);
-          chip.disabled = !visible;
-        });
-      }
-    };
-
-    const board = ensureHubBoard(apiContent);
-    const refreshHubBoard = () => {
-      renderHubBoard(board, hubItems, activeHubFilter, {
-        onFilter: (id) => {
-          activeHubFilter = String(id || 'all');
-          refreshHubBoard();
-          applyCatalogFilters();
-        },
-        onSearch: (term) => {
-          if (searchInput) {
-            searchInput.value = String(term || '');
-            searchInput.focus();
-          }
-          activeHubFilter = 'all';
-          refreshHubBoard();
-          applyCatalogFilters();
-        }
-      });
-    };
-
-    refreshHubBoard();
-
-    if (searchInput) {
-      clearBtn();
-
-      if (clearSearchBtn) {
-        clearSearchBtn.addEventListener('click', () => {
-          searchInput.value = '';
-          searchInput.focus();
-          applyCatalogFilters();
-        });
-      }
-
-      searchInput.addEventListener('input', () => {
-        applyCatalogFilters();
-      });
+    intro.append(eyebrow,heading,sub,metrics,element('p','catalog-muted','Configurado no significa verificado en vivo. No se muestran las operaciones retenidas.'));
+    const toolbar=element('div','catalog-toolbar');
+    function select(label,options){
+      const wrap=element('label','catalog-filter');wrap.append(element('span','',label));
+      const input=element('select','form-select');for(const [value,title] of options)input.append(new Option(title,value));wrap.append(input);toolbar.append(wrap);return input;
     }
-
-    applyCatalogFilters();
+    const productFilter=select('Producto',[['all','Todos'],...products.map(p=>[p.id,p.name])]);
+    const methodFilter=select('Método',[['all','Todos'],['GET','GET'],['POST','POST']]);
+    const outputFilter=select('Respuesta',[['all','Todos'],['json','JSON'],['binary','Archivo o multimedia']]);
+    const counter=element('p','catalog-muted');counter.setAttribute('role','status');counter.setAttribute('aria-live','polite');
+    const results=element('div','catalog-results');
+    apiContent.append(intro,toolbar,counter,results);
+    const searchInput=document.getElementById('searchInput'),clearSearch=document.getElementById('clearSearch');
+    const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    function render(){
+      const query=norm(searchInput?.value).trim();let count=0;
+      results.replaceChildren();
+      for(const product of products){
+        if(productFilter.value!=='all'&&product.id!==productFilter.value)continue;
+        const items=product.items.filter(item=>{
+          const types=item.responseTypes||[];
+          const output=outputFilter.value;
+          return (methodFilter.value==='all'||item.method===methodFilter.value)
+            &&(output==='all'||(output==='json'?types.includes('application/json'):types.some(t=>t!=='application/json')))
+            &&(!query||norm([product.name,item.name,item.desc,item.versionedPath,item.operationId].join(' ')).includes(query));
+        });
+        if(!items.length)continue;
+        count+=items.length;
+        const section=element('section','catalog-product');section.id='product-'+product.id;
+        const top=element('div','catalog-product-head'),name=element('h2','',product.name),icon=element('i','fas '+product.icon);
+        icon.setAttribute('aria-hidden','true');name.prepend(icon);top.append(name,element('span','catalog-muted',items.length+' operaciones'));
+        section.append(top,element('p','catalog-muted',product.description));
+        const grid=element('div','catalog-operation-grid');
+        for(const item of items){
+          const card=element('article','catalog-operation');
+          const row=element('div','catalog-op-top');row.append(element('span','catalog-method method-'+item.method.toLowerCase(),item.method),element('span','catalog-muted',item.credits===0?'Sin coste':item.credits+' crédito(s)'));
+          const path=element('code','catalog-path',item.versionedPath);
+          const actions=element('div','catalog-op-actions');
+          const open=element('button','btn get-api-btn','Ver y probar');open.type='button';open.dataset.apiPath=item.path;
+          const share=element('button','btn catalog-share','Copiar enlace');share.type='button';
+          share.onclick=async()=>{try{const url=new URL('/apis',location.origin);url.searchParams.set('operation',item.operationId);await navigator.clipboard.writeText(url.href);window.MelodiaApp.showToast('Enlace copiado','success')}catch{window.MelodiaApp.showToast('No se pudo copiar','error')}};
+          actions.append(open,share);
+          card.append(row,element('h3','',item.name),element('p','catalog-muted',item.desc),path,element('p','catalog-schema',item.schemaStatus==='specific'?'Contrato específico · Salud sin verificar':'Contrato genérico · Salud sin verificar'),actions);
+          grid.append(card);
+        }
+        section.append(grid);results.append(section);
+      }
+      counter.textContent=count+' de '+operations.length+' operaciones';
+      if(!count)results.append(element('p','catalog-empty','No hay resultados. Cambia los filtros o la búsqueda.'));
+      if(clearSearch){clearSearch.style.opacity=query?'1':'0';clearSearch.style.pointerEvents=query?'auto':'none'}
+    }
+    [productFilter,methodFilter,outputFilter].forEach(input=>input.addEventListener('change',render));
+    searchInput?.addEventListener('input',render);
+    clearSearch?.addEventListener('click',()=>{searchInput.value='';searchInput.focus();render()});
+    render();
 
     // Opening documentation never executes a billable operation.
     const modalEl=document.getElementById('apiResponseModal');
@@ -913,6 +743,9 @@
       setPlayTab(refs,'request');
       refs.label.textContent=item.name;
       refs.desc.textContent=item.desc||'';
+      const example=byId('apiExampleContent');
+      const data=item.contract.responses?.[200]?.content?.['application/json']?.example;
+      example.textContent=data?JSON.stringify(data,null,2):'No hay ejemplo específico publicado. Consulta el esquema de OpenAPI.';
       refs.endpoint.textContent=item.method+' '+item.versionedPath;
       refs.endpoint.classList.remove('d-none');
       refs.content.textContent='';refs.container.classList.add('d-none');refs.spinner.classList.add('d-none');
@@ -930,7 +763,7 @@
         group.append(label,input);refs.queryInputContainer.appendChild(group);
       }
       (item.contract.parameters||[]).filter(p=>p.in==='query'&&!isApiKeyParam(p.name)&&p.name!=='media_token').forEach((p,i)=>{
-        const input=document.createElement('input');input.id='play-query-'+i;input.className='form-control';input.required=!!p.required;input.autocomplete='off';input.maxLength=Math.min(p.schema?.maxLength||8192,8192);input.placeholder=String(p.example??p.schema?.default??'');
+        const input=document.createElement('input');input.id='play-query-'+i;input.className='form-control';input.required=!!p.required;input.autocomplete='off';input.maxLength=Math.min(p.schema?.maxLength||8192,8192);input.placeholder=String(p.example??p.schema?.default??'');if(p.example!==undefined)input.value=String(p.example);
         field(p.name+(p.required?' *':' (opcional)'),input);fields.set(p.name,input);
       });
       let editor=null,file=null;
@@ -943,10 +776,20 @@
         field('Archivo (máximo 8 MiB)',file);
       }
       const error=document.createElement('p');error.className='small text-danger';error.setAttribute('role','alert');refs.queryInputContainer.appendChild(error);
-      const build=()=>window.MelodiaPlayground.request(item.contract,Object.fromEntries([...fields].map(([name,input])=>[name,input.value])),editor?.value||'',file?.files?.[0]||null,location.origin);
-      const copy=document.createElement('button');copy.type='button';copy.className='btn btn-outline-secondary';copy.textContent='Copiar ejemplo cURL';
-      copy.onclick=async()=>{try{await navigator.clipboard.writeText(window.MelodiaPlayground.curl(build()));error.textContent='Ejemplo copiado (sin clave real).'}catch(e){error.textContent=e.message}};
-      refs.queryInputContainer.appendChild(copy);
+      const build=(snippet=false)=>window.MelodiaPlayground.request(item.contract,Object.fromEntries([...fields].map(([name,input])=>[name,input.value])),editor?.value||'',file?.files?.[0]||(snippet&&file?new File([],'input.bin'):null),location.origin);
+      const snippetPanel=document.createElement('div');snippetPanel.className='catalog-snippet';
+      const language=document.createElement('select');language.className='form-select';language.setAttribute('aria-label','Lenguaje del ejemplo');
+      for(const [id,name] of [['curl','cURL'],['node','Node.js'],['python','Python (requests)']])language.append(new Option(name,id));
+      const code=document.createElement('pre');code.className='code-block';code.textContent='Completa los parámetros para generar un ejemplo.';
+      const update=()=>{try{code.textContent=window.MelodiaPlayground[language.value](build(true))}catch(e){code.textContent=e.message}};
+      language.addEventListener('change',update);
+      const copy=document.createElement('button');copy.type='button';copy.className='btn btn-outline-secondary';copy.textContent='Copiar código';
+      copy.onclick=async()=>{try{await navigator.clipboard.writeText(window.MelodiaPlayground[language.value](build(true)));error.textContent='Ejemplo copiado (sin clave real).'}catch(e){error.textContent=e.message}};
+      refs.queryInputContainer.addEventListener('input',update,{once:true});
+      for(const input of fields.values())input.addEventListener('input',update);
+      editor?.addEventListener('input',update);
+      file?.addEventListener('change',update);
+      snippetPanel.append(language,code,copy);refs.queryInputContainer.appendChild(snippetPanel);update();
       refs.submitBtn.textContent='Ejecutar solicitud';refs.submitBtn.onclick=()=>{
         try{error.textContent='';handleApiRequest(build(),refs,item.name)}catch(e){error.textContent=e.message;setPlayTab(refs,'request')}
       };
@@ -955,7 +798,12 @@
       modal.show();
     });
 
-    observeInView();
-    window.addEventListener('resize', observeInView);
+    const initial=new URLSearchParams(location.search).get('operation');
+    if(initial){
+      const item=operations.find(i=>i.operationId===initial);
+      const button=item&&[...results.querySelectorAll('.get-api-btn')].find(b=>b.dataset.apiPath===item.path);
+      if(button)button.click();
+      else window.MelodiaApp.showToast('Operación no disponible en el catálogo actual','error');
+    }
   });
 })();

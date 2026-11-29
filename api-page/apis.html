@@ -13,6 +13,7 @@
     rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <link rel="stylesheet" href="/styles.css?v=20260401-1" />
+  <link rel="stylesheet" href="/catalog.css?v=20261129-1" />
 </head>
 
 <body data-page="apis" class="dark-mode">
@@ -94,8 +95,8 @@
       <div class="search-container">
         <div class="input-group">
           <span class="input-group-text" aria-hidden="true"><i class="fas fa-search"></i></span>
-          <input type="text" id="searchInput" class="form-control" placeholder="Search API..."
-            aria-label="Search API" />
+          <input type="text" id="searchInput" class="form-control" placeholder="Buscar API, producto o ruta…"
+            aria-label="Buscar API" />
           <button class="clear-search" id="clearSearch" aria-label="Clear search" type="button">
             <i class="fas fa-times"></i>
           </button>
@@ -211,10 +212,11 @@
         <div class="modal-body playground-modal-body">
           <div id="apiPlayTabs" class="playground-tabs" role="tablist" aria-label="Playground tabs">
             <button class="play-tab active" type="button" data-tab="request" role="tab"
-              aria-selected="true">Request</button>
+              aria-selected="true">Solicitud</button>
             <button class="play-tab" type="button" data-tab="response" role="tab"
-              aria-selected="false">Response</button>
-            <button class="play-tab" type="button" data-tab="headers" role="tab" aria-selected="false">Headers</button>
+              aria-selected="false">Respuesta</button>
+            <button class="play-tab" type="button" data-tab="headers" role="tab" aria-selected="false">Cabeceras</button>
+            <button class="play-tab" type="button" data-tab="example" role="tab" aria-selected="false">Ejemplo</button>
           </div>
 
           <div id="apiPaneRequest" class="playground-pane active" data-pane="request" role="tabpanel">
@@ -253,6 +255,10 @@
             </div>
           </div>
 
+          <div id="apiPaneExample" class="playground-pane" data-pane="example" role="tabpanel" aria-hidden="true">
+            <p>Ejemplo ilustrativo. No es una ejecución en vivo ni consume créditos.</p>
+            <pre id="apiExampleContent" class="code-block"></pre>
+          </div>
           <div id="apiPaneHeaders" class="playground-pane" data-pane="headers" role="tabpanel" aria-hidden="true">
             <div class="endpoint-container" style="margin-bottom: 0;">
               <div class="endpoint-label">
@@ -292,8 +298,8 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js" defer></script>
   <script src="/socket.io/socket.io.js" defer></script>
   <script src="/js/base.js?v=20260401-1" defer></script>
-  <script src="/js/playground-request.js?v=20261129-1" defer></script>
-  <script src="/js/page-apis.js?v=20261129-2" defer></script>
+  <script src="/js/playground-request.js?v=20261129-2" defer></script>
+  <script src="/js/page-apis.js?v=20261129-3" defer></script>
 </body>
 
 </html>

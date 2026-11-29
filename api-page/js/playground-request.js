@@ -50,5 +50,22 @@
   if(schema.type==='boolean')return false
   return ''
  }
- return {request,curl,sample}
+ function node(req){
+  const lines=['import { writeFile'+(req.body&&typeof req.body!=='string'?', readFile':'')+' } from "node:fs/promises";','const url = '+JSON.stringify(req.url)+';','const headers = { Authorization: "Bearer " + process.env.MELODIA_API_KEY };']
+  if(typeof req.body==='string')lines.push('headers["Content-Type"] = "application/json";','const body = '+JSON.stringify(req.body)+';')
+  else if(req.body)lines.push('const body = new FormData();','body.append("file", new Blob([await readFile("./input.bin")]), "input.bin");')
+  else lines.push('const body = undefined;')
+  lines.push('const res = await fetch(url, { method: '+JSON.stringify(req.method)+', headers, body, redirect: "error" });','if (!res.ok) throw new Error(await res.text());','if (res.headers.get("content-type")?.includes("json")) {','  console.log(await res.json());','} else {','  await writeFile("result.bin", Buffer.from(await res.arrayBuffer()));','}')
+  return lines.join('\n')
+ }
+ function python(req){
+  const lines=['import os','import requests','','url = '+JSON.stringify(req.url),'headers = {"Authorization": "Bearer " + os.environ["MELODIA_API_KEY"]}']
+  const call='requests.request('+JSON.stringify(req.method)+', url, headers=headers, timeout=60, allow_redirects=False'
+  if(typeof req.body==='string')lines.push('headers["Content-Type"] = "application/json"','response = '+call+', data='+JSON.stringify(req.body)+'.encode("utf-8"))')
+  else if(req.body)lines.push('with open("input.bin", "rb") as file:','    response = '+call+', files={"file": file})')
+  else lines.push('response = '+call+')')
+  lines.push('if not 200 <= response.status_code < 300:','    raise RuntimeError(response.text)','if "json" in response.headers.get("Content-Type", ""):','    print(response.json())','else:','    with open("result.bin", "wb") as file:','        file.write(response.content)')
+  return lines.join('\n')
+ }
+ return {request,curl,node,python,sample}
 })

@@ -3,6 +3,7 @@ const settings=require('../../settings.json')
 const {visibleCategories}=require('../../lib/commercialPolicy')
 const {byPath,categoryId,describe,readCreditWeights}=require('../../lib/operationRegistry')
 const {openapiDocument}=require('../../lib/v1Contract')
+const {publicProducts}=require('../../lib/productCatalog')
 function publicCategories(env=process.env){
   const weights=readCreditWeights(env)
   const spec=openapiDocument('',{commercialOnly:true,env})
@@ -32,7 +33,7 @@ module.exports=function(app){
     const requested=categoryId(req.query?.category)
     const categories=publicCategories().filter(c=>!requested||c.id===requested)
     const endpoints=categories.reduce((n,c)=>n+c.items.length,0)
-    return res.json({status:true,result:{name:settings.name,version:settings.version,endpoints,categories}})
+    return res.json({status:true,result:{name:settings.name,version:settings.version,endpoints,products:publicProducts(categories),categories}})
   })
 }
 module.exports.categoryId=categoryId
