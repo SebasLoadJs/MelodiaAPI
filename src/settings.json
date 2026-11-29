@@ -67,6 +67,37 @@
           "path": "/ai/hydromind?text=&model=",
           "status": "ready",
           "params": { "text": "Ingrese texto", "model": "Modelo del proveedor" }
+        },
+        {
+          "name": "AI models",
+          "desc": "Modelos habilitados por el administrador",
+          "path": "/ai/models",
+          "status": "ready",
+          "params": {}
+        },
+        {
+          "name": "AI chat",
+          "desc": "Chat multi-turn mediante gateway compatible con OpenAI",
+          "path": "/ai/chat",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
+        },
+        {
+          "name": "AI embeddings",
+          "desc": "Vectores semánticos",
+          "path": "/ai/embeddings",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
+        },
+        {
+          "name": "AI transcription",
+          "desc": "Transcripción de audio o video subido",
+          "path": "/ai/transcribe?model=&language=",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
         }
       ]
     },
@@ -951,6 +982,22 @@
           "name": "Video thumbnail",
           "desc": "Captura un fotograma de MP4",
           "path": "/tools/video-thumbnail?format=&width=&height=&at=",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
+        },
+        {
+          "name": "Background removal",
+          "desc": "Elimina el fondo de una imagen subida",
+          "path": "/tools/remove-background",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
+        },
+        {
+          "name": "Office to PDF",
+          "desc": "Convierte DOCX XLSX PPTX a PDF",
+          "path": "/tools/office-pdf",
           "status": "ready",
           "params": {},
           "method": "POST"

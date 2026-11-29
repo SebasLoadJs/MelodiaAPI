@@ -68,6 +68,23 @@ function openapiDocument(baseUrl = '') {
       operation.responses[200] = { description: 'Processed media', content: Object.fromEntries((item.legacyPath === '/tools/audio-convert' ? ['audio/mpeg', 'audio/wav'] : ['image/png', 'image/jpeg']).map(mime => [mime, { schema: { type: 'string', format: 'binary' } }])) }
       paths['/v1' + item.legacyPath] = { post: operation }
     }
+    if (['/ai/chat', '/ai/embeddings'].includes(item.legacyPath)) {
+      const operation = paths['/v1' + item.legacyPath].get
+      const chat = item.legacyPath === '/ai/chat'
+      const model = { type: 'string' }
+      operation.requestBody = { required: true, content: { 'application/json': { schema: {
+        type: 'object', required: chat ? ['messages'] : ['text'],
+        properties: chat ? { model, maxTokens: { type: 'integer', minimum: 1, maximum: 2048 }, messages: { type: 'array', minItems: 1, maxItems: 24, items: { type: 'object', required: ['role', 'content'], properties: { role: { enum: ['system', 'user', 'assistant'] }, content: { type: 'string', maxLength: 8000 } } } } } : { model, text: { type: 'string', maxLength: 8000 } }
+      } } } }
+      paths['/v1' + item.legacyPath] = { post: operation }
+    }
+    if (['/ai/transcribe', '/tools/remove-background', '/tools/office-pdf'].includes(item.legacyPath)) {
+      const operation = paths['/v1' + item.legacyPath].get
+      operation.requestBody = { required: true, content: { 'multipart/form-data': { schema: { type: 'object', required: ['file'], properties: { file: { type: 'string', format: 'binary' } } } } } }
+      const mime = { '/tools/remove-background': 'image/png', '/tools/office-pdf': 'application/pdf' }[item.legacyPath]
+      if (mime) operation.responses[200] = { description: 'Processed file', content: { [mime]: { schema: { type: 'string', format: 'binary' } } } }
+      paths['/v1' + item.legacyPath] = { post: operation }
+    }
     if (multipartPaths.has(item.legacyPath) || item.legacyPath === '/imagecreator/quote') {
       const operation = paths['/v1' + item.legacyPath].get
       operation.parameters = []
