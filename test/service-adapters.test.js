@@ -10,10 +10,10 @@ test('search normalizes links, enables safe search and caches results', async ()
     assert.equal(opts.url, 'http://searx:8080/search')
     assert.equal(opts.params.safesearch, 2)
     assert.equal(opts.maxRedirects, 0)
-    return { data: { results: [{ title: 'Good', url: 'https://example.test/a' }, { title: 'Bad', url: 'javascript:alert(1)' }] } }
+    return { data: { results: [{ title: 'Good', url: 'https://example.test/a' }, { title: 'Bad', url: 'javascript:alert(1)' }, { title: 'Other', url: 'https://example.test/b' }] } }
   } } })
-  assert.equal((await client.search('news', 'hello', 10)).items.length, 1)
-  await client.search('news', 'hello', 10)
+  assert.equal((await client.search('news', 'hello', 1)).items.length, 1)
+  assert.equal((await client.search('news', 'hello', 10)).items.length, 2)
   assert.equal(calls, 1)
 })
 test('translation posts private text and never caches it', async () => {

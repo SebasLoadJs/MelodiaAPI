@@ -42,10 +42,11 @@ function createService({ http = axios, env = process.env } = {}) {
   }
   async function search(category, q, limit, signal) {
     if (env.SEARXNG_ENABLED !== '1') throw fail(503, 'SearXNG no configurado')
-    return request('searxng', env.SEARXNG_BASE_URL, '/search', { signal, params: { q, format: 'json', categories: category, safesearch: 2 }, normalize(data) {
+    const result = await request('searxng', env.SEARXNG_BASE_URL, '/search', { signal, params: { q, format: 'json', categories: category, safesearch: 2 }, normalize(data) {
       if (!Array.isArray(data?.results)) throw new Error('Invalid search response')
-      return { items: data.results.slice(0, 100).map(x => ({ title: String(x.title || ''), url: publicUrl(x.url), description: String(x.content || '').slice(0, 2000), image: publicUrl(x.img_src), engine: x.engine || null })).filter(x => x.url && x.title).slice(0, limit) }
+      return { items: data.results.slice(0, 100).map(x => ({ title: String(x.title || ''), url: publicUrl(x.url), description: String(x.content || '').slice(0, 2000), image: publicUrl(x.img_src), engine: x.engine || null })).filter(x => x.url && x.title) }
     } })
+    return { ...result, items: result.items.slice(0, limit) }
   }
   async function translate(text, source, target, signal) {
     if (env.LIBRETRANSLATE_ENABLED !== '1') throw fail(503, 'LibreTranslate no configurado')
