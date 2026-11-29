@@ -26,6 +26,14 @@ function approved(path,env=process.env){
  if(!rule)return false
  if(rule.class==='platform'||rule.class==='local')return true
  if(rule.class==='native')return env[rule.flag]==='1'&&(p!=='/tools/audio-cover'||env.SHARP_ENABLED==='1')
+ if(rule.class==='reviewed-source'){
+  if(env[rule.flag]!=='1')return false
+  try{
+   const registry=JSON.parse(env.SCRAPER_SOURCES_JSON||'{}')
+   if(!registry||typeof registry!=='object'||Array.isArray(registry))return false
+   return Object.keys(registry).some(id=>{try{require('./scraperEngine').source(id,env);return true}catch{return false}})
+  }catch{return false}
+ }
  if(rule.class==='selfhost'){
   const allow=new Set(String(env.COMMERCIAL_SELF_HOSTED_ROUTES||'').split(',').map(x=>x.trim()).filter(Boolean))
   return allow.has(p)&&env[rule.flag]==='1'&&operatorBase(env[rule.baseEnv])

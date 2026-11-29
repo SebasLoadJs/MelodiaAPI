@@ -1444,6 +1444,47 @@
             "foreground": "Color hexadecimal",
             "background": "Color hexadecimal"
           }
+        },
+        {
+          "name": "HTML metadata",
+          "desc": "Extrae metadatos de HTML aportado",
+          "path": "/tools/html-metadata",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
+        },
+        {
+          "name": "HTML links",
+          "desc": "Extrae enlaces sin visitar sitios",
+          "path": "/tools/html-links",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
+        },
+        {
+          "name": "HTML tables",
+          "desc": "Extrae tablas del HTML aportado",
+          "path": "/tools/html-tables",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
+        },
+        {
+          "name": "Feed parser",
+          "desc": "Analiza RSS o Atom aportado",
+          "path": "/tools/feed-parse",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
+        },
+        {
+          "name": "Approved source scraper",
+          "desc": "Extrae datos de una fuente aprobada",
+          "path": "/tools/scrape-source?id=",
+          "status": "ready",
+          "params": {
+            "id": "ID de fuente"
+          }
         }
       ]
     },

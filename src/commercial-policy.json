@@ -948,6 +948,32 @@
       "class": "local",
       "provider": "Local computation",
       "reason": "Local computation; no upstream transaction"
+    },
+    "/tools/html-metadata": {
+      "class": "local",
+      "provider": "Cheerio",
+      "reason": "User supplied input, no network or paid upstream"
+    },
+    "/tools/html-links": {
+      "class": "local",
+      "provider": "Cheerio",
+      "reason": "User supplied input, no network or paid upstream"
+    },
+    "/tools/html-tables": {
+      "class": "local",
+      "provider": "Cheerio",
+      "reason": "User supplied input, no network or paid upstream"
+    },
+    "/tools/feed-parse": {
+      "class": "local",
+      "provider": "Cheerio",
+      "reason": "User supplied input, no network or paid upstream"
+    },
+    "/tools/scrape-source": {
+      "class": "reviewed-source",
+      "provider": "Cheerio + operator registry",
+      "flag": "SCRAPER_ENABLED",
+      "reason": "Exact source URL and documented rights required"
     }
   }
 }
