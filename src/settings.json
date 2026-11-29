@@ -839,6 +839,105 @@
           "params": {
             "isbn": "ISBN-10 o ISBN-13"
           }
+        },
+        {
+          "name": "iTunes songs",
+          "desc": "Busca canciones en el catálogo de Apple",
+          "path": "/search/itunes-songs?q=&country=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Título"
+          }
+        },
+        {
+          "name": "iTunes albums",
+          "desc": "Busca álbumes en el catálogo de Apple",
+          "path": "/search/itunes-albums?q=&country=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Álbum"
+          }
+        },
+        {
+          "name": "iTunes artists",
+          "desc": "Busca artistas en el catálogo de Apple",
+          "path": "/search/itunes-artists?q=&country=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Artista"
+          }
+        },
+        {
+          "name": "iTunes lookup",
+          "desc": "Consulta metadatos por ID de Apple",
+          "path": "/search/itunes-lookup?id=&country=",
+          "status": "ready",
+          "params": {
+            "id": "ID"
+          }
+        },
+        {
+          "name": "Lyrics catalog",
+          "desc": "Busca disponibilidad de letras en LRCLIB",
+          "path": "/search/lyrics-catalog?q=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Canción"
+          }
+        },
+        {
+          "name": "Synced lyrics",
+          "desc": "Letras sincronizadas por ID, requiere autorización de derechos",
+          "path": "/search/lyrics-synced?id=",
+          "status": "ready",
+          "params": {
+            "id": "ID LRCLIB"
+          }
+        },
+        {
+          "name": "Steam players",
+          "desc": "Jugadores activos por AppID",
+          "path": "/search/steam-players?id=",
+          "status": "ready",
+          "params": {
+            "id": "AppID Steam"
+          }
+        },
+        {
+          "name": "YouTube video info",
+          "desc": "Metadatos oficiales de video",
+          "path": "/search/youtube-video?id=",
+          "status": "ready",
+          "params": {
+            "id": "ID video"
+          }
+        },
+        {
+          "name": "YouTube channel info",
+          "desc": "Metadatos oficiales de canal",
+          "path": "/search/youtube-channel?id=",
+          "status": "ready",
+          "params": {
+            "id": "ID canal"
+          }
+        },
+        {
+          "name": "YouTube playlist info",
+          "desc": "Metadatos oficiales de playlist",
+          "path": "/search/youtube-playlist?id=",
+          "status": "ready",
+          "params": {
+            "id": "ID playlist"
+          }
+        },
+        {
+          "name": "YouTube playlist items",
+          "desc": "Videos de playlist con paginación",
+          "path": "/search/youtube-playlist-items?id=&limit=&page=",
+          "status": "ready",
+          "params": {
+            "id": "ID playlist"
+          }
         }
       ]
     },
