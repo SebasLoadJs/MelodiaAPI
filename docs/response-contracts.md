@@ -1,0 +1,3 @@
+# Response schema phase 1
+
+Fifteen local operations now have explicit response types and illustrative examples (including binary PNG for QR). Deterministic parser examples are checked against actual code. The remaining provider-backed operations retain generic schema status until audited; never present examples as real live probes. Discovery /api/status, /api/categories and /api/catalog are public and free, with corresponding OpenAPI security and credit metadata. No provider endpoints become public. Portal uses body examples where supplied. Docs and SDK examples no longer rely on held YouTube endpoints. Full per-provider schemas and authenticated browser tests remain pending.

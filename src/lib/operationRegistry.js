@@ -2,6 +2,7 @@
 const settings = require('../settings.json')
 const commercial = require('./commercialPolicy')
 const { creditsFor } = require('./usageAccounting')
+const freeDiscovery = new Set(['/api/status','/api/catalog','/api/categories'])
 const legacyPost = new Set(['/tools/upload','/tools/whatmusic','/imagecreator/quote'])
 function categoryId(name) {
   return String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
@@ -43,7 +44,7 @@ function describe(item, { env=process.env, weights=readCreditWeights(env) }={}) 
   return {
     operationId:item.operationId, productId:item.productId, method:item.method,
     versionedPath:item.versionedPath, scope:item.scope,
-    credits:creditsFor(item.legacyPath, weights),
+    credits:freeDiscovery.has(item.legacyPath)?0:creditsFor(item.legacyPath, weights),
     availability:eligible?'configured':'unavailable',
     health:'unknown',
     verification:{kind:'not-probed',checkedAt:null}
@@ -55,4 +56,4 @@ function queryParameters(item) {
     .filter(name=>!secretNames.has(name.toLowerCase()))
     .map(name=>({name,in:'query',required:!!item.params?.[name],schema:{type:'string',maxLength:8192},description:item.params?.[name]||name}))
 }
-module.exports={catalog,byPath,categoryId,readCreditWeights,describe,queryParameters}
+module.exports={catalog,byPath,categoryId,readCreditWeights,describe,queryParameters,freeDiscovery}

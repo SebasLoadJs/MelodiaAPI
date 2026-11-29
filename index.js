@@ -1676,7 +1676,7 @@ app.use((req, res, next) => {
     return apiAdmission(req, res, next)
 })
 
-const publicApiPaths = new Set(['/api/status'])
+const publicApiPaths = require('./src/lib/operationRegistry').freeDiscovery
 
 // Throttle real-time usage updates (Socket.IO)
 const usageEmitState = new Map()

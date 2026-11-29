@@ -19,7 +19,9 @@ function publicCategories(env=process.env){
         params:item.params&&typeof item.params==='object'?{...item.params}:{},
         ...describe(record,{env,weights}),
         parameters:op.parameters||[],requestBody:op.requestBody||null,
-        responseTypes:Object.keys(op.responses?.[200]?.content||{})
+        responseTypes:Object.keys(op.responses?.[200]?.content||{}),
+        schemaStatus:op['x-melodia'].schemaStatus,
+        responseExample:op.responses?.[200]?.content?.['application/json']?.example||null
       }]
     })
   })).filter(c=>c.items.length)

@@ -930,13 +930,13 @@
         group.append(label,input);refs.queryInputContainer.appendChild(group);
       }
       (item.contract.parameters||[]).filter(p=>p.in==='query'&&!isApiKeyParam(p.name)&&p.name!=='media_token').forEach((p,i)=>{
-        const input=document.createElement('input');input.id='play-query-'+i;input.className='form-control';input.required=!!p.required;input.autocomplete='off';input.maxLength=Math.min(p.schema?.maxLength||8192,8192);
+        const input=document.createElement('input');input.id='play-query-'+i;input.className='form-control';input.required=!!p.required;input.autocomplete='off';input.maxLength=Math.min(p.schema?.maxLength||8192,8192);input.placeholder=String(p.example??p.schema?.default??'');
         field(p.name+(p.required?' *':' (opcional)'),input);fields.set(p.name,input);
       });
       let editor=null,file=null;
       const body=item.contract.requestBody?.content;
       if(body?.['application/json']){
-        editor=document.createElement('textarea');editor.id='play-json';editor.className='form-control font-monospace';editor.rows=8;editor.value=JSON.stringify(window.MelodiaPlayground.sample(body['application/json'].schema),null,2);
+        editor=document.createElement('textarea');editor.id='play-json';editor.className='form-control font-monospace';editor.rows=8;editor.value=JSON.stringify(body['application/json'].example??window.MelodiaPlayground.sample(body['application/json'].schema),null,2);
         field('Cuerpo JSON',editor);
       }else if(body?.['multipart/form-data']){
         file=document.createElement('input');file.type='file';file.id='play-file';file.className='form-control';

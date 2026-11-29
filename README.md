@@ -12,9 +12,11 @@ Inicia con npm start. Workers: Redis7, JOBS_ENABLED=1 y npm run worker.
 - /developers: portal de proyectos, claves, permisos, consumo y facturación.
 - /reference y /openapi.json: documentación OpenAPI3.1 de /v1.
 - Authorization: Bearer <clave>: autenticación de API; nunca incluyas claves en enlaces de archivos.
-- /v1/jobs: OCR, capturas, TTS y audio mediante BullMQ. Consulta /v1/jobs/:id;
-  descargas con fileUrl firmado temporalmente.
-- Las rutas anteriores /tools, /search, /download, etc. siguen disponibles.
+- /v1/api/catalog y /v1/api/categories: descubrimiento público sin créditos; operaciones configuradas, no prueba de salud en vivo.
+- /v1/jobs: infraestructura BullMQ; solo se admiten tipos habilitados por la política comercial. Consulta /v1/jobs/:id; descargas con fileUrl firmado temporalmente.
+- Las rutas anteriores conservan compatibilidad de URL, pero las retenidas por política comercial no están habilitadas.
+- /apis: playground GET/POST, JSON y archivos; ejecutar explícitamente puede consumir créditos.
+- Ejemplos de respuesta son ilustrativos; el catálogo distingue esquema específico de genérico.
 
 La cuota reserva capacidad de manera atómica y solo cobra respuestas2xx completadas.
 Los errores y cancelaciones liberan reservas. Los pesos de créditos son configurables,

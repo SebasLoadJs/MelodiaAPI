@@ -1,5 +1,6 @@
 const crypto = require('node:crypto')
 const { normalizeError } = require('./apiErrors')
+const { enrich } = require('./responseContracts')
 const settings = require('../settings.json')
 const commercial = require('./commercialPolicy')
 const { taskRoutes } = require('./jobInputs')
@@ -133,6 +134,10 @@ function openapiDocument(baseUrl = '', { commercialOnly = false, env = process.e
     }
     const expected = item.method.toLowerCase()
     if (!paths[item.versionedPath][expected]) throw new Error('Missing OpenAPI method: '+item.versionedPath+' '+item.method)
+    const op = paths[item.versionedPath][expected]
+    op['x-melodia'].schemaStatus='generic'
+    enrich(op,item.legacyPath)
+    if (op['x-melodia'].credits===0) op.security=[]
   }
   if (paths['/v1/tools/txt2qr']) paths['/v1/tools/qr'] = { get: { ...paths['/v1/tools/txt2qr'].get, operationId: 'tools_qr', 'x-melodia': { ...paths['/v1/tools/txt2qr'].get['x-melodia'], operationId: 'tools_qr', versionedPath: '/v1/tools/qr' } } }
   const operation = (operationId, summary, extras = {}) => ({ operationId, summary, tags: ['Developer platform'], responses: { 200: response, 201: response, 202: response, 400: response, 401: response, 403: response, 404: response, 429: response, 503: response }, ...extras })
@@ -158,6 +163,7 @@ function openapiDocument(baseUrl = '', { commercialOnly = false, env = process.e
   return { openapi: '3.1.0', info: { title: 'MelodiaAPI', version: '1.0.0', description: 'APIs para bots. Créditos solo por respuestas completadas con éxito. Los archivos usan enlaces temporales firmados.' },
     servers: baseUrl ? [{ url: baseUrl }] : [{ url: '/' }], security: [{ bearerAuth: [] }], paths,
     components: { securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer' }, signedMedia: { type: 'apiKey', in: 'query', name: 'media_token', description: 'Enlace temporal para este archivo' } }, schemas: {
+      ResponseMeta: {type:'object', required:['requestId','creditsUsed'],properties:{requestId:{type:'string'},creditsUsed:{type:'integer',minimum:0}}},
       Response: { type: 'object', required: ['success', 'meta'], properties: {
         success: { type: 'boolean' }, data: {}, error: { type: 'object', properties: { code: { type: 'string' }, reason: { type:'string' }, message: { type: 'string' }, hint: {type:'string'}, retryable:{type:'boolean'}, param:{type:'string'}, retryAfterSeconds:{type:'integer',minimum:0} } },
         meta: { type: 'object', required: ['requestId', 'creditsUsed'], properties: { requestId: { type: 'string' }, creditsUsed: { type: 'integer', minimum: 0 } } }
