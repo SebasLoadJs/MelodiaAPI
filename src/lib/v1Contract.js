@@ -52,6 +52,16 @@ function openapiDocument(baseUrl = '') {
       parameters: parameters.map(name => ({ name, in: 'query', required: !!item.params?.[name], schema: { type: 'string', maxLength: 8192 }, description: item.params?.[name] || name })),
       responses: { 200: response, 400: response, 401: response, 403: response, 429: response, 502: response, 503: response }
     } }
+    if (item.method === 'POST' && ['/tools/translate', '/tools/detect-language'].includes(item.legacyPath)) {
+      const operation = paths['/v1' + item.legacyPath].get
+      operation.parameters = []
+      const translating = item.legacyPath === '/tools/translate'
+      operation.requestBody = { required: true, content: { 'application/json': { schema: {
+        type: 'object', required: translating ? ['text', 'target'] : ['text'],
+        properties: { text: { type: 'string', minLength: 1, maxLength: 5000 }, ...(translating ? { source: { type: 'string', default: 'auto' }, target: { type: 'string' } } : {}) }
+      } } } }
+      paths['/v1' + item.legacyPath] = { post: operation }
+    }
     if (multipartPaths.has(item.legacyPath) || item.legacyPath === '/imagecreator/quote') {
       const operation = paths['/v1' + item.legacyPath].get
       operation.parameters = []

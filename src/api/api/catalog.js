@@ -20,6 +20,7 @@ function publicCategory(category) {
       name: String(item.name || ''),
       description: String(item.desc || ''),
       path: String(item.path || ''),
+      ...(item.method ? { method: item.method } : {}),
       status: String(item.status || 'unknown').toLowerCase(),
       params: item.params && typeof item.params === 'object' ? { ...item.params } : {}
     }))

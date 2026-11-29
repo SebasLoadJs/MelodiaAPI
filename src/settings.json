@@ -648,6 +648,33 @@
           "params": {
             "id": "MBID"
           }
+        },
+        {
+          "name": "Meta search",
+          "desc": "Búsqueda web mediante SearXNG",
+          "path": "/search/metasearch?q=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Consulta"
+          }
+        },
+        {
+          "name": "News search",
+          "desc": "Busca noticias mediante SearXNG",
+          "path": "/search/news?q=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Consulta"
+          }
+        },
+        {
+          "name": "Image search",
+          "desc": "Busca imágenes mediante SearXNG",
+          "path": "/search/images?q=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Consulta"
+          }
         }
       ]
     },
@@ -843,6 +870,39 @@
           "path": "/tools/random-token",
           "status": "ready",
           "params": {}
+        },
+        {
+          "name": "Translate",
+          "desc": "Traduce texto mediante POST JSON",
+          "path": "/tools/translate",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
+        },
+        {
+          "name": "Language detection",
+          "desc": "Detecta idioma mediante POST JSON",
+          "path": "/tools/detect-language",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
+        },
+        {
+          "name": "Supported languages",
+          "desc": "Idiomas disponibles en LibreTranslate",
+          "path": "/tools/languages",
+          "status": "ready",
+          "params": {}
+        },
+        {
+          "name": "Weather forecast",
+          "desc": "Clima y pronóstico por coordenadas",
+          "path": "/tools/weather?lat=&lon=&days=",
+          "status": "ready",
+          "params": {
+            "lat": "Latitud",
+            "lon": "Longitud"
+          }
         }
       ]
     },
