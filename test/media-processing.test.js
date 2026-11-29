@@ -51,3 +51,30 @@ test('ISRC and artist lookups normalize MusicBrainz responses', async () => {
   const artist = createMetadataService({ env, http: { get: async () => ({ data: { id: 'one', name: 'Artist' } }) } })
   assert.equal((await artist.musicLookup('artist', 'one')).item.name, 'Artist')
 })
+
+test('multipart image endpoint accepts a single real file and rejects invalid media', async t => {
+  const express = require('express')
+  const http = require('node:http')
+  const previous = process.env.MEDIA_PROCESSING_ENABLED
+  process.env.MEDIA_PROCESSING_ENABLED = '1'
+  t.after(() => { if (previous === undefined) delete process.env.MEDIA_PROCESSING_ENABLED; else process.env.MEDIA_PROCESSING_ENABLED = previous })
+  const app = express()
+  require('../src/api/tools/media-processing')(app)
+  const server = http.createServer(app)
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections?.() }))
+  const url = 'http://127.0.0.1:' + server.address().port + '/tools/image-convert?width=40&height=40'
+  const png = await new Jimp({ width: 80, height: 40, color: 0xff0000ff }).getBuffer('image/png')
+  const form = new FormData()
+  form.append('file', new Blob([png], { type: 'image/png' }), 'image.png')
+  const response = await fetch(url, { method: 'POST', body: form })
+  assert.equal(response.status, 200)
+  assert.match(response.headers.get('content-type'), /image\/png/)
+  assert.equal(response.headers.get('cache-control'), 'no-store')
+  const image = await Jimp.read(Buffer.from(await response.arrayBuffer()))
+  assert.equal(image.width, 40)
+  const invalid = new FormData()
+  invalid.append('file', new Blob(['not a valid image']), 'bad.png')
+  const rejected = await fetch(url, { method: 'POST', body: invalid })
+  assert.equal(rejected.status, 415)
+})
