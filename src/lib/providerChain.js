@@ -123,7 +123,7 @@ function createProviderChain(options = {}) {
         stats.latencyMs += Math.max(0, now() - startedAt)
         if (error?.code === 'PROVIDER_TIMEOUT') stats.timeouts += 1
         if (error?.code === 'PROVIDER_INVALID') stats.invalid += 1
-        if (error?.code !== 'PROVIDER_INVALID') {
+        if (error?.code !== 'PROVIDER_INVALID' && error?.code !== 'PROVIDER_BUSY') {
           stats.consecutiveFailures += 1
           if (stats.consecutiveFailures >= failureThreshold) stats.openedAt = now()
         }

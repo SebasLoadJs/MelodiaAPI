@@ -144,6 +144,47 @@
           "path": "/anime/download?url=",
           "status": "ready",
           "params": { "url": "URL de episodio" }
+        },
+        {
+          "name": "Anime metadata",
+          "desc": "Metadatos por ID de MyAnimeList",
+          "path": "/anime/metadata?id=",
+          "status": "ready",
+          "params": {
+            "id": "ID"
+          }
+        },
+        {
+          "name": "Character search",
+          "desc": "Busca personajes",
+          "path": "/anime/characters-search?q=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Nombre"
+          }
+        },
+        {
+          "name": "Character detail",
+          "desc": "Detalles de personaje",
+          "path": "/anime/character?id=",
+          "status": "ready",
+          "params": {
+            "id": "ID"
+          }
+        },
+        {
+          "name": "Current season",
+          "desc": "Anime de temporada",
+          "path": "/anime/season?limit=",
+          "status": "ready",
+          "params": {}
+        },
+        {
+          "name": "Top anime",
+          "desc": "Ranking de anime",
+          "path": "/anime/top?limit=",
+          "status": "ready",
+          "params": {}
         }
       ]
     },
@@ -571,6 +612,42 @@
           "desc": "Busca imágenes por etiquetas",
           "path": "/search/booru?q=",
           "status": "ready"
+        },
+        {
+          "name": "Music recordings",
+          "desc": "Busca grabaciones por título",
+          "path": "/search/music-recordings?q=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Título"
+          }
+        },
+        {
+          "name": "Music artists",
+          "desc": "Busca artistas",
+          "path": "/search/music-artists?q=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Nombre"
+          }
+        },
+        {
+          "name": "Music albums",
+          "desc": "Busca grupos de lanzamientos",
+          "path": "/search/music-albums?q=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Álbum"
+          }
+        },
+        {
+          "name": "Music track",
+          "desc": "Grabación por MBID",
+          "path": "/search/music-track?id=",
+          "status": "ready",
+          "params": {
+            "id": "MBID"
+          }
         }
       ]
     },
@@ -732,6 +809,40 @@
           "path": "/tools/stockgag?text=",
           "status": "ready",
           "params": { "text": "Texto a renderizar" }
+        },
+        {
+          "name": "Text statistics",
+          "desc": "Cuenta caracteres, bytes, palabras y líneas",
+          "path": "/tools/text-stats?text=",
+          "status": "ready",
+          "params": {
+            "text": "Texto"
+          }
+        },
+        {
+          "name": "JSON format",
+          "desc": "Valida y formatea JSON",
+          "path": "/tools/json-format?text=",
+          "status": "ready",
+          "params": {
+            "text": "JSON"
+          }
+        },
+        {
+          "name": "URL parser",
+          "desc": "Analiza una URL sin conectarse",
+          "path": "/tools/url-parse?url=",
+          "status": "ready",
+          "params": {
+            "url": "URL HTTP(S)"
+          }
+        },
+        {
+          "name": "Random token",
+          "desc": "Genera token criptográfico de 256 bits",
+          "path": "/tools/random-token",
+          "status": "ready",
+          "params": {}
         }
       ]
     },
