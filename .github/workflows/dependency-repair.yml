@@ -1,0 +1,50 @@
+name: Dependency repair preview
+on:
+  push:
+    branches: [dev]
+    paths:
+      - '.github/workflows/dependency-repair.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Generate candidate with explicit Zod major upgrade
+        run: npm install --package-lock-only --ignore-scripts 'zod@^4.6.6'
+      - name: Resolve compatible advisories without force
+        continue-on-error: true
+        run: npm audit fix --package-lock-only --ignore-scripts --audit-level=moderate
+      - name: Record candidate
+        if: always()
+        run: |
+          mkdir -p dependency-preview
+          cp package.json package-lock.json dependency-preview/
+          git diff -- package.json package-lock.json > dependency-preview/dependencies.patch
+      - name: Install candidate from its lockfile
+        run: npm ci
+      - name: Check syntax
+        run: npm run check
+      - name: Unit tests
+        run: npm test
+      - name: Audit candidate
+        if: always()
+        run: |
+          mkdir -p dependency-preview
+          npm audit --audit-level=moderate --json > dependency-preview/audit.json
+      - name: Upload reviewable candidate
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-repair-candidate
+          path: dependency-preview/
+          retention-days: 7
