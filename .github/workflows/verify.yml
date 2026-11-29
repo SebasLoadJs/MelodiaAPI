@@ -32,6 +32,15 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run test:integration
+      - name: Verify portal in Chromium
+        run: node scripts/verify-portal-browser.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: portal-browser-screenshots
+          path: artifacts/portal/
+          if-no-files-found: ignore
+          retention-days: 7
       - run: npm audit --audit-level=moderate
     env:
       REQUIRE_LOCAL_DOCUMENTS: '1'

@@ -1,15 +1,16 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Desarrolladores · MelodiaAPI</title>
   <link rel="icon" href="/src/icon.png">
-  <link rel="stylesheet" href="/developers.css">
+  <link rel="stylesheet" href="/developers.css?v=20261129-3">
+  <script src="/js/portal-theme.js?v=1" defer></script>
   <script src="/js/page-developers.js?v=20261129-2" defer></script>
 </head>
 <body>
-  <header class="bar"><a class="brand" href="/">MelodiaAPI</a><nav aria-label="Navegación"><a href="/developers" aria-current="page">Desarrolladores</a><a href="/apis">Catálogo</a><a href="/reference">Documentación /v1</a><a href="/account">Cuenta</a><a href="/status">Estado</a></nav></header>
+  <header class="bar"><a class="brand" href="/">MelodiaAPI</a><nav aria-label="Navegación"><a href="/developers" aria-current="page">Desarrolladores</a><a href="/apis">Catálogo</a><a href="/reference">Documentación /v1</a><a href="/account">Cuenta</a><a href="/status">Estado</a></nav><button id="portal-theme" type="button" class="secondary" aria-label="Cambiar tema">Tema</button></header>
   <main>
     <div class="intro"><p class="eyebrow">Portal para bots y aplicaciones</p><h1>Tus proyectos y consumo</h1><p>Crea una clave por proyecto, consulta los errores y utiliza los ejemplos de la API.</p></div>
     <p id="notice" role="status" aria-live="polite"></p>
