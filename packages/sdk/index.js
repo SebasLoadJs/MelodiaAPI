@@ -46,7 +46,7 @@ export class MelodiaClient {
     })
     return json
   }
-  async get(path, query, options = {}) { return (await this.request(path, { ...options, query })).data }
+  async get(path, query, options = {}) { return (await this.request(path, { ...options, method: 'GET', body: undefined, query })).data }
   async post(path, body, options = {}) { return (await this.request(path, { ...options, method: 'POST', body })).data }
   async catalog(options = {}) { return this.get('/v1/api/catalog', {category:options.category}, options) }
   async categories(options = {}) { return this.get('/v1/api/categories', {}, options) }
@@ -93,6 +93,37 @@ export class MelodiaClient {
   async searchRadioStations(q, options = {}) { return this.get('/v1/search/radio-stations', { q, limit: options.limit }, options) }
   async searchRadioCountry(country, options = {}) { return this.get('/v1/search/radio-country', { country, limit: options.limit }, options) }
   async getRadioStation(id, options = {}) { return this.get('/v1/search/radio-station', { id }, options) }
+  async uuid(options = {}) { return this.get('/v1/tools/uuid', {}, options) }
+  async base64(text, options = {}) { return this.get('/v1/tools/base64', {text, mode:options.mode}, options) }
+  async hash(text, options = {}) { return this.get('/v1/tools/hash', {text, algo:options.algo}, options) }
+  async slugify(text, options = {}) { return this.get('/v1/tools/slugify', {text}, options) }
+  async urlCodec(text, options = {}) { return this.get('/v1/tools/urlcodec', {text, mode:options.mode}, options) }
+  async textStats(text, options = {}) { return this.get('/v1/tools/text-stats', {text}, options) }
+  async formatJson(text, options = {}) { return this.get('/v1/tools/json-format', {text}, options) }
+  async parseUrl(url, options = {}) { return this.get('/v1/tools/url-parse', {url}, options) }
+  async randomToken(options = {}) { return this.get('/v1/tools/random-token', {}, options) }
+  async colorContrast(foreground, background, options = {}) { return this.get('/v1/tools/color-contrast', {foreground, background}, options) }
+  async qrCode(text, options = {}) { return this.get('/v1/tools/txt2qr', {text}, options) }
+  async htmlMetadata(body, options = {}) { return this.post('/v1/tools/html-metadata', body, options) }
+  async htmlLinks(body, options = {}) { return this.post('/v1/tools/html-links', body, options) }
+  async htmlTables(body, options = {}) { return this.post('/v1/tools/html-tables', body, options) }
+  async parseFeed(body, options = {}) { return this.post('/v1/tools/feed-parse', body, options) }
+  async convertImage(file, options = {}) { return this.#file('/v1/tools/image-convert', file, options, {format:options.format, width:options.width, height:options.height}) }
+  async convertAudio(file, options = {}) { return this.#file('/v1/tools/audio-convert', file, options, {format:options.format, start:options.start, duration:options.duration}) }
+  async videoThumbnail(file, options = {}) { return this.#file('/v1/tools/video-thumbnail', file, options, {format:options.format, width:options.width, height:options.height, at:options.at}) }
+  async imageInfo(file, options = {}) { return this.#file('/v1/tools/image-info', file, options) }
+  async transformImage(file, options = {}) { return this.#file('/v1/tools/image-transform', file, options, {format:options.format, width:options.width, height:options.height, fit:options.fit, rotate:options.rotate, quality:options.quality, grayscale:options.grayscale}) }
+  async audioMetadata(file, options = {}) { return this.#file('/v1/tools/audio-metadata', file, options) }
+  async audioCover(file, options = {}) { return this.#file('/v1/tools/audio-cover', file, options) }
+  async audioFingerprint(file, options = {}) { return this.#file('/v1/tools/audio-fingerprint', file, options) }
+  async pdfInfo(file, options = {}) { return this.#file('/v1/tools/pdf-info-local', file, options) }
+  async pdfText(file, options = {}) { return this.#file('/v1/tools/pdf-text-local', file, options, {pages:options.pages}) }
+  async ocr(file, options = {}) { return this.#file('/v1/tools/ocr-file', file, options, {lang:options.lang}) }
+  async textCard(body, options = {}) { return this.post('/v1/imagecreator/text-card', body, options) }
+  async gradient(body, options = {}) { return this.post('/v1/imagecreator/gradient', body, options) }
+  async colorPalette(body, options = {}) { return this.post('/v1/imagecreator/color-palette', body, options) }
+  async textToSpeech(body, options = {}) { return this.post('/v1/tools/tts-local', body, options) }
+  async voices(options = {}) { return this.get('/v1/tools/tts-voices', {}, options) }
   async createJob(kind, input, options = {}) { return (await this.request('/v1/jobs', { ...options, method: 'POST', body: { kind, input } })).data }
   async waitForJob(id, { signal, intervalMs = 1000, timeoutMs = 600_000 } = {}) {
     const deadline = AbortSignal.timeout(timeoutMs)

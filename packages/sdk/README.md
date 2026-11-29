@@ -32,3 +32,18 @@ const publications = await api.searchScientificWorks('Example')
 ```
 
 Métodos: `searchTracks`, `searchArtists`, `searchAlbums`, `searchLocalAnime`, `searchLocalManga`, `searchFilms`, `searchSeries`, `searchBooks`, `getLocalEntity`, `searchCities`, `getCity`, `searchCountries`, `getCountry`, `searchOfflineAnime`, `getOfflineAnime`, `searchWikidata`, `getWikidata`, `searchScientificWorks`, `getDOI`, `searchRadioStations`, `searchRadioCountry`, `getRadioStation`. Los resultados de búsqueda contienen items; las fichas contienen item. No se garantiza que un término tenga resultados. El SDK no instala datasets ni activa proveedores.
+
+## Herramientas locales tipadas
+
+```js
+import { readFile, writeFile } from 'node:fs/promises'
+const stats = await api.textStats('Hola mundo')
+const png = await api.qrCode('https://example.com')
+await writeFile('qr.png', Buffer.from(png))
+const input = new Blob([await readFile('image.png')], {type:'image/png'})
+const webp = await api.transformImage(input, {format:'webp',width:640,height:640})
+await writeFile('image.webp', Buffer.from(webp))
+```
+
+Métodos: `uuid`, `base64`, `hash`, `slugify`, `urlCodec`, `textStats`, `formatJson`, `parseUrl`, `randomToken`, `colorContrast`, `qrCode`, `htmlMetadata`, `htmlLinks`, `htmlTables`, `parseFeed`, `convertImage`, `convertAudio`, `videoThumbnail`, `imageInfo`, `transformImage`, `audioMetadata`, `audioCover`, `audioFingerprint`, `pdfInfo`, `pdfText`, `ocr`, `textCard`, `gradient`, `colorPalette`, `textToSpeech`, `voices`.
+Los métodos binarios devuelven ArrayBuffer. Los motores nativos requieren habilitación en el servidor. El SDK cubre las 68 operaciones candidatas registradas; esto no significa que todas estén activas. No hay publicación npm en esta fase.

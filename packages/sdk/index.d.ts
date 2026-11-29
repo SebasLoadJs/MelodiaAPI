@@ -33,6 +33,31 @@ export interface AIModel {id:string;capability:'chat'|'embeddings'|'transcribe'}
 export interface AIText {model:string;text:string}
 export interface LanguageDetection {language:string;confidence:number}
 export interface SourceResult {source:string;url:string;attribution:string;data:Record<string,unknown>}
+export type CodecMode = 'encode'|'decode';
+export type HashAlgorithm = 'md5'|'sha1'|'sha224'|'sha256'|'sha384'|'sha512';
+export type Voice = 'es'|'en-us'|'pt-br';
+export type OcrLanguage = 'eng'|'spa'|'eng+spa';
+export interface TextStatistics {characters:number;bytes:number;words:number;lines:number}
+export interface ParsedUrl {protocol:string;host:string;port:string|null;path:string;query:[string,string][];fragment:string}
+export interface ColorContrast {foreground:string;background:string;ratio:number;aaNormal:boolean;aaLarge:boolean;aaaNormal:boolean}
+export interface HtmlInput {html:string;baseUrl?:string}
+export interface FeedInput {xml:string;baseUrl?:string}
+export interface HtmlMetadata {title:string|null;description:string|null;language:string|null;canonical:string|null;image:string|null;siteName:string|null;feed:string|null}
+export interface HtmlLinks {items:{url:string;text:string|null}[]}
+export interface HtmlTables {tables:{rows:(string|null)[][]}[]}
+export interface ParsedFeed {format:'rss'|'atom';title:string|null;items:{title:string|null;url:string|null;published:string|null;id:string|null}[]}
+export interface ImageConversionOptions {format?:'png'|'jpg';width?:number;height?:number}
+export interface AudioConversionOptions {format?:'mp3'|'wav';start?:number;duration?:number}
+export interface ImageTransformOptions {format?:'png'|'jpeg'|'webp'|'avif';width?:number;height?:number;fit?:'inside'|'cover'|'contain'|'fill';rotate?:0|90|180|270;quality?:number;grayscale?:0|1}
+export interface ImageInfo {format:string;width:number;height:number;channels:number;hasAlpha:boolean;orientation:number|null;bytes:number}
+export interface AudioMetadata {title:string|null;artist:string|null;artists:(string|null)[];album:string|null;albumArtist:string|null;year:number|null;genres:(string|null)[];track:{number:number|null;total:number|null};duration:number|null;bitrate:number|null;sampleRate:number|null;channels:number|null;codec:string|null;container:string|null}
+export interface AudioFingerprint {algorithm:'chromaprint';duration:number;fingerprint:string}
+export interface PdfInfo {pages:number;version:string|null;encrypted:boolean;pageSize:string|null;bytes:number}
+export interface GraphicDimensions {width?:number;height?:number}
+export interface TextCardInput extends GraphicDimensions {text:string;background?:string;foreground?:string}
+export interface GradientInput extends GraphicDimensions {from?:string;to?:string;direction?:'horizontal'|'vertical'|'diagonal'}
+export interface PaletteInput extends GraphicDimensions {colors:string[]}
+export interface SpeechInput {text:string;voice?:Voice;speed?:number;pitch?:number}
 export class MelodiaClient {
   constructor(options: { apiKey: string; baseUrl?: string; timeoutMs?: number; fetch?: typeof fetch });
   request<T = unknown>(path: string, options?: RequestOptions): Promise<ApiResponse<T>>;
@@ -76,6 +101,37 @@ export class MelodiaClient {
   searchRadioStations(q: string, options?: SearchOptions): Promise<LicensedSearch<RadioStation>>;
   searchRadioCountry(country: string, options?: SearchOptions): Promise<LicensedSearch<RadioStation>>;
   getRadioStation(id: string, options?: SearchOptions): Promise<LicensedDetail<RadioStation>>;
+  uuid(options?: RequestOptions): Promise<string>;
+  base64(text: string, options?: RequestOptions & {mode?:CodecMode}): Promise<string>;
+  hash(text: string, options?: RequestOptions & {algo?:HashAlgorithm}): Promise<{algorithm:HashAlgorithm;hash:string}>;
+  slugify(text: string, options?: RequestOptions): Promise<{input:string;slug:string}>;
+  urlCodec(text: string, options?: RequestOptions & {mode?:CodecMode}): Promise<{mode:CodecMode;input:string;output:string}>;
+  textStats(text: string, options?: RequestOptions): Promise<TextStatistics>;
+  formatJson(text: string, options?: RequestOptions): Promise<{text:string}>;
+  parseUrl(url: string, options?: RequestOptions): Promise<ParsedUrl>;
+  randomToken(options?: RequestOptions): Promise<{token:string;bits:256}>;
+  colorContrast(foreground: string, background: string, options?: RequestOptions): Promise<ColorContrast>;
+  qrCode(text: string, options?: RequestOptions): Promise<ArrayBuffer>;
+  htmlMetadata(body: HtmlInput, options?: RequestOptions): Promise<HtmlMetadata>;
+  htmlLinks(body: HtmlInput, options?: RequestOptions): Promise<HtmlLinks>;
+  htmlTables(body: HtmlInput, options?: RequestOptions): Promise<HtmlTables>;
+  parseFeed(body: FeedInput, options?: RequestOptions): Promise<ParsedFeed>;
+  convertImage(file: Blob, options?: FileOptions & ImageConversionOptions): Promise<ArrayBuffer>;
+  convertAudio(file: Blob, options?: FileOptions & AudioConversionOptions): Promise<ArrayBuffer>;
+  videoThumbnail(file: Blob, options?: FileOptions & ImageConversionOptions & {at?:number}): Promise<ArrayBuffer>;
+  imageInfo(file: Blob, options?: FileOptions): Promise<ImageInfo>;
+  transformImage(file: Blob, options?: FileOptions & ImageTransformOptions): Promise<ArrayBuffer>;
+  audioMetadata(file: Blob, options?: FileOptions): Promise<AudioMetadata>;
+  audioCover(file: Blob, options?: FileOptions): Promise<ArrayBuffer>;
+  audioFingerprint(file: Blob, options?: FileOptions): Promise<AudioFingerprint>;
+  pdfInfo(file: Blob, options?: FileOptions): Promise<PdfInfo>;
+  pdfText(file: Blob, options?: FileOptions & {pages?:number}): Promise<{text:string;maxPages:number}>;
+  ocr(file: Blob, options?: FileOptions & {lang?:OcrLanguage}): Promise<{text:string;language:OcrLanguage}>;
+  textCard(body: TextCardInput, options?: RequestOptions): Promise<ArrayBuffer>;
+  gradient(body: GradientInput, options?: RequestOptions): Promise<ArrayBuffer>;
+  colorPalette(body: PaletteInput, options?: RequestOptions): Promise<ArrayBuffer>;
+  textToSpeech(body: SpeechInput, options?: RequestOptions): Promise<ArrayBuffer>;
+  voices(options?: RequestOptions): Promise<{engine:'espeak-ng';voices:Voice[]}>;
   createJob(kind: 'ocr' | 'screenshot' | 'tts' | 'youtube-audio', input: Record<string, string>, options?: RequestOptions): Promise<Job>;
   waitForJob(id: string, options?: { signal?: AbortSignal; intervalMs?: number; timeoutMs?: number }): Promise<Job>;
   download(signedUrl: string, options?: { signal?: AbortSignal }): Promise<Response>;
