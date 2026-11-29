@@ -85,6 +85,13 @@ function openapiDocument(baseUrl = '') {
       if (mime) operation.responses[200] = { description: 'Processed file', content: { [mime]: { schema: { type: 'string', format: 'binary' } } } }
       paths['/v1' + item.legacyPath] = { post: operation }
     }
+    if (['/tools/image-info', '/tools/image-transform', '/tools/audio-metadata', '/tools/audio-cover', '/tools/audio-fingerprint'].includes(item.legacyPath)) {
+      const operation = paths['/v1' + item.legacyPath].get
+      operation.requestBody = { required: true, content: { 'multipart/form-data': { schema: { type: 'object', required: ['file'], properties: { file: { type: 'string', format: 'binary' } } } } } }
+      const mimes = item.legacyPath === '/tools/image-transform' ? ['image/png','image/jpeg','image/webp','image/avif'] : item.legacyPath === '/tools/audio-cover' ? ['image/png'] : []
+      if (mimes.length) operation.responses[200] = { description: 'Processed image', content: Object.fromEntries(mimes.map(mime => [mime, { schema: { type: 'string', format: 'binary' } }])) }
+      paths['/v1' + item.legacyPath] = { post: operation }
+    }
     if (multipartPaths.has(item.legacyPath) || item.legacyPath === '/imagecreator/quote') {
       const operation = paths['/v1' + item.legacyPath].get
       operation.parameters = []

@@ -1001,6 +1001,46 @@
           "status": "ready",
           "params": {},
           "method": "POST"
+        },
+        {
+          "name": "Image info",
+          "desc": "Dimensiones y formato de una imagen",
+          "path": "/tools/image-info",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
+        },
+        {
+          "name": "Image transform",
+          "desc": "Convierte, redimensiona, rota y ajusta imágenes",
+          "path": "/tools/image-transform?format=&width=&height=&fit=&rotate=&quality=&grayscale=",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
+        },
+        {
+          "name": "Audio metadata",
+          "desc": "Extrae etiquetas y detalles técnicos",
+          "path": "/tools/audio-metadata",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
+        },
+        {
+          "name": "Audio cover",
+          "desc": "Extrae portada embebida como PNG",
+          "path": "/tools/audio-cover",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
+        },
+        {
+          "name": "Audio fingerprint",
+          "desc": "Calcula huella acústica Chromaprint",
+          "path": "/tools/audio-fingerprint",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
         }
       ]
     },

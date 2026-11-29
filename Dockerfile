@@ -21,6 +21,7 @@ ENV NODE_ENV=production \
 RUN apt-get update && apt-get install -y --no-install-recommends \
         chromium \
         ffmpeg \
+        libchromaprint-tools \
         ca-certificates \
         curl \
         fonts-liberation \
