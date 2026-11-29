@@ -85,11 +85,20 @@ function createMetadataService({ http = axios, env = process.env, now = Date.now
     if (env.MUSICBRAINZ_ENABLED !== '1' || !env.MUSICBRAINZ_CONTACT?.trim()) throw failure(503, 'MusicBrainz no configurado')
     return request(music, 'musicbrainz', mbGate, 'https://musicbrainz.org/ws/2/recording/' + id, { fmt: 'json', inc: 'artist-credits+isrcs+releases' }, { 'User-Agent': 'MelodiaAPI/1.0 (' + env.MUSICBRAINZ_CONTACT + ')' }, signal, data => ({ item: normalizeTrack(data) }))
   }
+  async function musicLookup(kind, id, signal) {
+    if (env.MUSICBRAINZ_ENABLED !== '1' || !env.MUSICBRAINZ_CONTACT?.trim()) throw failure(503, 'MusicBrainz no configurado')
+    const config = { artist: ['url-rels', normalizeArtist], 'release-group': ['artist-credits+releases', normalizeAlbum] }[kind]
+    return request(music, 'musicbrainz', mbGate, 'https://musicbrainz.org/ws/2/' + kind + '/' + id, { fmt: 'json', inc: config[0] }, { 'User-Agent': 'MelodiaAPI/1.0 (' + env.MUSICBRAINZ_CONTACT + ')' }, signal, data => ({ item: config[1](data) }))
+  }
+  async function musicIsrc(isrc, signal) {
+    if (env.MUSICBRAINZ_ENABLED !== '1' || !env.MUSICBRAINZ_CONTACT?.trim()) throw failure(503, 'MusicBrainz no configurado')
+    return request(music, 'musicbrainz', mbGate, 'https://musicbrainz.org/ws/2/isrc/' + isrc, { fmt: 'json', inc: 'artist-credits' }, { 'User-Agent': 'MelodiaAPI/1.0 (' + env.MUSICBRAINZ_CONTACT + ')' }, signal, data => ({ items: data.recordings.map(normalizeTrack) }))
+  }
   async function jikan(path, params, normalize, signal) {
     if (env.JIKAN_METADATA_ENABLED !== '1') throw failure(503, 'Jikan no configurado')
     const root = (env.JIKAN_METADATA_BASE_URL || 'https://api.jikan.moe/v4').replace(/\/+$/, '')
     return request(anime, 'jikan', jikanGate, root + path, params, {}, signal, data => Array.isArray(data.data) ? { items: data.data.map(normalize), pagination: data.pagination || null } : { item: normalize(data.data) })
   }
-  return { musicSearch, musicTrack, jikan }
+  return { musicSearch, musicTrack, musicLookup, musicIsrc, jikan }
 }
 module.exports = { createMetadataService, queryText, integer, mbid, normalizeAnime, normalizeCharacter, normalizeTrack, normalizeArtist, normalizeAlbum, luceneLiteral, paced }

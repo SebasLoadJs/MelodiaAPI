@@ -62,6 +62,12 @@ function openapiDocument(baseUrl = '') {
       } } } }
       paths['/v1' + item.legacyPath] = { post: operation }
     }
+    if (['/tools/image-convert', '/tools/audio-convert', '/tools/video-thumbnail'].includes(item.legacyPath)) {
+      const operation = paths['/v1' + item.legacyPath].get
+      operation.requestBody = { required: true, content: { 'multipart/form-data': { schema: { type: 'object', required: ['file'], properties: { file: { type: 'string', format: 'binary' } } } } } }
+      operation.responses[200] = { description: 'Processed media', content: Object.fromEntries((item.legacyPath === '/tools/audio-convert' ? ['audio/mpeg', 'audio/wav'] : ['image/png', 'image/jpeg']).map(mime => [mime, { schema: { type: 'string', format: 'binary' } }])) }
+      paths['/v1' + item.legacyPath] = { post: operation }
+    }
     if (multipartPaths.has(item.legacyPath) || item.legacyPath === '/imagecreator/quote') {
       const operation = paths['/v1' + item.legacyPath].get
       operation.parameters = []

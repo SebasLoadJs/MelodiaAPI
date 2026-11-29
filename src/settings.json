@@ -675,6 +675,33 @@
           "params": {
             "q": "Consulta"
           }
+        },
+        {
+          "name": "Music artist details",
+          "desc": "Detalles por MBID",
+          "path": "/search/music-artist?id=",
+          "status": "ready",
+          "params": {
+            "id": "MBID"
+          }
+        },
+        {
+          "name": "Music album details",
+          "desc": "Grupo de lanzamientos por MBID",
+          "path": "/search/music-album?id=",
+          "status": "ready",
+          "params": {
+            "id": "MBID"
+          }
+        },
+        {
+          "name": "Music ISRC lookup",
+          "desc": "Grabaciones por ISRC",
+          "path": "/search/music-isrc?isrc=",
+          "status": "ready",
+          "params": {
+            "isrc": "ISRC"
+          }
         }
       ]
     },
@@ -903,6 +930,30 @@
             "lat": "Latitud",
             "lon": "Longitud"
           }
+        },
+        {
+          "name": "Image conversion",
+          "desc": "Convierte PNG/JPEG y ajusta dimensiones",
+          "path": "/tools/image-convert?format=&width=&height=",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
+        },
+        {
+          "name": "Audio conversion",
+          "desc": "Convierte audio o extrae pista de MP4",
+          "path": "/tools/audio-convert?format=&start=&duration=",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
+        },
+        {
+          "name": "Video thumbnail",
+          "desc": "Captura un fotograma de MP4",
+          "path": "/tools/video-thumbnail?format=&width=&height=&at=",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
         }
       ]
     },
