@@ -132,6 +132,8 @@ export class MelodiaClient {
   colorPalette(body: PaletteInput, options?: RequestOptions): Promise<ArrayBuffer>;
   textToSpeech(body: SpeechInput, options?: RequestOptions): Promise<ArrayBuffer>;
   voices(options?: RequestOptions): Promise<{engine:'espeak-ng';voices:Voice[]}>;
+  brat(text:string, options?:RequestOptions): Promise<ArrayBuffer>;
+  sticker(file:Blob, options?:FileOptions & {fit?:'contain'|'cover'}): Promise<ArrayBuffer>;
   createJob(kind: 'ocr' | 'screenshot' | 'tts' | 'youtube-audio', input: Record<string, string>, options?: RequestOptions): Promise<Job>;
   waitForJob(id: string, options?: { signal?: AbortSignal; intervalMs?: number; timeoutMs?: number }): Promise<Job>;
   download(signedUrl: string, options?: { signal?: AbortSignal }): Promise<Response>;

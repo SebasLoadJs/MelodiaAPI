@@ -290,9 +290,10 @@
       "reason": "Provider, content rights, commercial terms or security not verified"
     },
     "/imagecreator/brat": {
-      "class": "hold",
-      "provider": "Image Creator legacy provider",
-      "reason": "Provider, content rights, commercial terms or security not verified"
+      "class": "native",
+      "provider": "Sharp local",
+      "flag": "BOT_CREATIVE_ENABLED",
+      "reason": "Local text rendering using system font; no third-party API"
     },
     "/orderkuota/createpayment": {
       "class": "hold",
@@ -1122,6 +1123,12 @@
       "provider": "Anime Offline Database",
       "license": "ODbL-1.0 + DbCL-1.0",
       "reason": "Local dataset; attribution and applicable licence compliance required"
+    },
+    "/imagecreator/sticker": {
+      "class": "native",
+      "provider": "Sharp local",
+      "flag": "BOT_CREATIVE_ENABLED",
+      "reason": "Transforms user supplied static image with bounded local encoding"
     }
   }
 }

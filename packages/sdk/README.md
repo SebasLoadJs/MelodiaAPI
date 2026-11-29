@@ -46,4 +46,16 @@ await writeFile('image.webp', Buffer.from(webp))
 ```
 
 Métodos: `uuid`, `base64`, `hash`, `slugify`, `urlCodec`, `textStats`, `formatJson`, `parseUrl`, `randomToken`, `colorContrast`, `qrCode`, `htmlMetadata`, `htmlLinks`, `htmlTables`, `parseFeed`, `convertImage`, `convertAudio`, `videoThumbnail`, `imageInfo`, `transformImage`, `audioMetadata`, `audioCover`, `audioFingerprint`, `pdfInfo`, `pdfText`, `ocr`, `textCard`, `gradient`, `colorPalette`, `textToSpeech`, `voices`.
-Los métodos binarios devuelven ArrayBuffer. Los motores nativos requieren habilitación en el servidor. El SDK cubre las 68 operaciones candidatas registradas; esto no significa que todas estén activas. No hay publicación npm en esta fase.
+Los métodos binarios devuelven ArrayBuffer. Los motores nativos requieren habilitación en el servidor. El SDK cubre las operaciones candidatas registradas; esto no significa que todas estén activas. No hay publicación npm en esta fase.
+
+## Comandos de stickers (WhatsApp)
+
+```js
+// file is a Blob of a user-supplied static image.
+const webp = await api.sticker(file, {fit:'contain'})
+await sock.sendMessage(jid, {sticker: Buffer.from(webp)})
+const png = await api.brat('hola mundo')
+await sock.sendMessage(jid, {image: Buffer.from(png)})
+```
+
+Requires BOT_CREATIVE_ENABLED=1 on the server. No remote input URLs. Static stickers only; no pack metadata or animated GIF/video support in this phase.

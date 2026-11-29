@@ -538,12 +538,20 @@
         },
         {
           "name": "Brat",
-          "desc": "Brat text generator",
+          "desc": "Genera una imagen de texto cuadrada estilo Brat sin proveedor externo",
           "path": "/imagecreator/brat?text=",
           "status": "Ready",
           "params": {
             "text": "Introducir texto"
           }
+        },
+        {
+          "name": "Sticker de WhatsApp",
+          "desc": "Convierte una imagen PNG, JPEG o WebP estática a sticker WebP de 512 × 512, máximo 100 KiB",
+          "path": "/imagecreator/sticker?fit=",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
         },
         {
           "name": "Text card",

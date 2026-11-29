@@ -1,5 +1,6 @@
 'use strict'
 const products={
+ 'stickers':['Stickers y Brat','Stickers WebP y texto gráfico para comandos de bots.','fa-face-smile'],
  'music-catalog':['Música','Canciones, artistas, álbumes e identificadores musicales.','fa-music'],
  'anime-catalog':['Anime y manga','Búsqueda de títulos y metadatos de anime y manga.','fa-tv'],
  'radio-directory':['Radio','Directorio de estaciones por país y nombre.','fa-radio'],
