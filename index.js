@@ -1553,6 +1553,7 @@ function missingParam(res, name) {
     return res.status(400).json({
         status: false,
         code: 400,
+        errorCode: 'INVALID_PARAMETER', param: name,
         error: `Parametro "${name}" es requerido.`
     })
 }
@@ -1561,6 +1562,7 @@ function invalidParam(res, name, message = 'invalido') {
     return res.status(400).json({
         status: false,
         code: 400,
+        errorCode: 'INVALID_PARAMETER', param: name,
         error: `Parametro "${name}" ${message}.`
     })
 }
@@ -1885,7 +1887,7 @@ app.use(async (req, res, next) => {
             findKey: apiKeys.findActiveKeyById,
             findUser: async id => (await query('SELECT role FROM users WHERE id = $1', [id])).rows[0]
         })
-        if (!actor) return res.status(401).json({ status: false, code: 401, error: 'Enlace de archivo invalido o caducado' })
+        if (!actor) return res.status(401).json({ status: false, code: 401, errorCode: 'INVALID_MEDIA_TOKEN', error: 'Enlace de archivo invalido o caducado' })
         if (!commercial.canServe(req.path)) return commercial.blockedResponse(res)
         req.apiActor = req.apiAuth = { userId: actor.userId, apiKeyId: actor.apiKeyId, projectId: actor.projectId || null, mediaVersion: actor.mediaVersion, via: 'signed_media' }
         res.setHeader('Cache-Control', 'private, no-store')
@@ -1910,7 +1912,7 @@ app.use(async (req, res, next) => {
                 return res.status(401).json({
                     status: false,
                     code: 401,
-                    error: 'API key invalida'
+                    errorCode: 'INVALID_API_KEY', error: 'API key invalida'
                 })
             }
             apiKey = null
@@ -1928,11 +1930,11 @@ app.use(async (req, res, next) => {
             // Clients without a web session still need a key, but the authenticated
             // web UI can use the existing session cookie when testing endpoints.
             if (!apiKey && !sessionUid) {
-                return res.status(401).json({ status: false, code: 401, error: 'API key requerida' })
+                return res.status(401).json({ status: false, code: 401, errorCode: 'API_KEY_REQUIRED', error: 'API key requerida' })
             }
         } else if (mode === 'required') {
             if (!actorUid) {
-                return res.status(401).json({ status: false, code: 401, error: 'API key requerida' })
+                return res.status(401).json({ status: false, code: 401, errorCode: 'API_KEY_REQUIRED', error: 'API key requerida' })
             }
         }
     }
@@ -2020,7 +2022,7 @@ app.use(async (req, res, next) => {
             return res.status(429).json({
                 status: false,
                 code: 429,
-                error: 'Quota mensual excedida',
+                errorCode: 'CREDIT_LIMIT_REACHED', error: 'Quota mensual excedida',
                 details: {
                     planId: plan ? plan.id : null,
                     limit,
@@ -2070,7 +2072,7 @@ app.use(async (req, res, next) => {
             res.setHeader('Retry-After', String(Math.max(1, Math.ceil(Number(e.retryAfterMs) / 1000))))
         }
         const msg = e && e.message ? e.message : 'Internal Error'
-        return res.status(status).json({ status: false, code: status, error: msg })
+        return res.status(status).json({ status: false, code: status, ...(e?.code === 'CREDIT_LIMIT_REACHED' ? {errorCode:e.code} : {}), error: msg })
     }
 })
 

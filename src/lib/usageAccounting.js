@@ -34,6 +34,7 @@ function createUsageAccounting({ transaction = tx, read = query } = {}) {
       if (!admitted.rowCount) {
         const error = new Error('Quota mensual excedida')
         error.statusCode = 429
+        error.code = 'CREDIT_LIMIT_REACHED'
         throw error
       }
       return { id, monthStart, credits, used: admitted.rows[0].count, reserved: admitted.rows[0].reserved }

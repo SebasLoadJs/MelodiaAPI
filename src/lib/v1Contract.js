@@ -1,4 +1,5 @@
 const crypto = require('node:crypto')
+const { normalizeError } = require('./apiErrors')
 const settings = require('../settings.json')
 const commercial = require('./commercialPolicy')
 const { taskRoutes } = require('./jobInputs')
@@ -22,15 +23,12 @@ function contractMiddleware(req, res, next) {
     return originalWriteHead.call(this, statusCode, ...args)
   }
   res.json = data => {
-    const success = res.statusCode < 400 && data?.status !== false && data?.success !== false
-    const meta = { requestId, creditsUsed: success ? (req.apiAuth?.credits || 0) : 0 }
-    if (data?.meta) Object.assign(meta, data.meta)
+    const declaredFailure = data?.status === false || data?.success === false
+    if (declaredFailure && res.statusCode >= 200 && res.statusCode < 300) res.status(502)
+    const success = res.statusCode >= 200 && res.statusCode < 300 && !declaredFailure
+    const meta = { ...(data?.meta && typeof data.meta === 'object' && !Array.isArray(data.meta) ? data.meta : {}), requestId, creditsUsed: success && !req.deferUsageSettlement ? (req.apiAuth?.credits || 0) : 0 }
     if (success) return originalJson({ success: true, data: data?.data ?? data?.result ?? data, meta })
-    const message = typeof data?.error === 'string' ? data.error : data?.error?.message || 'Request failed'
-    return originalJson({ success: false, error: {
-      code: res.statusCode >= 500 ? 'SERVICE_UNAVAILABLE' : `HTTP_${res.statusCode}`,
-      message: res.statusCode >= 500 ? 'Servicio no disponible temporalmente' : message
-    }, meta })
+    return originalJson({ success: false, error: normalizeError(res.statusCode, data, res.getHeader('Retry-After')), meta })
   }
   const legacyPath = aliases.get(req.path)
   if (legacyPath) req.url = legacyPath + req.url.slice(req.url.indexOf('?') === -1 ? req.url.length : req.url.indexOf('?'))
@@ -161,7 +159,7 @@ function openapiDocument(baseUrl = '', { commercialOnly = false, env = process.e
     servers: baseUrl ? [{ url: baseUrl }] : [{ url: '/' }], security: [{ bearerAuth: [] }], paths,
     components: { securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer' }, signedMedia: { type: 'apiKey', in: 'query', name: 'media_token', description: 'Enlace temporal para este archivo' } }, schemas: {
       Response: { type: 'object', required: ['success', 'meta'], properties: {
-        success: { type: 'boolean' }, data: {}, error: { type: 'object', properties: { code: { type: 'string' }, message: { type: 'string' } } },
+        success: { type: 'boolean' }, data: {}, error: { type: 'object', properties: { code: { type: 'string' }, reason: { type:'string' }, message: { type: 'string' }, hint: {type:'string'}, retryable:{type:'boolean'}, param:{type:'string'}, retryAfterSeconds:{type:'integer',minimum:0} } },
         meta: { type: 'object', required: ['requestId', 'creditsUsed'], properties: { requestId: { type: 'string' }, creditsUsed: { type: 'integer', minimum: 0 } } }
       } }
     } }

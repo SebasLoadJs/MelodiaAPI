@@ -51,5 +51,5 @@ function canServe(path,env=process.env){return platformRoute(path)||approved(pat
 function visibleCategories(categories,env=process.env){
  return (categories||[]).map(c=>({...c,items:(c.items||[]).filter(i=>approved(i.path,env))})).filter(c=>c.items.length)
 }
-function blockedResponse(res){return res.status(503).json({status:false,code:503,error:'Endpoint no habilitado comercialmente'})}
+function blockedResponse(res){return res.status(503).json({status:false,code:503,errorCode:'ENDPOINT_UNAVAILABLE',error:'Endpoint no habilitado comercialmente'})}
 module.exports={canonical,entry,approved,canServe,visibleCategories,blockedResponse,operatorBase}
