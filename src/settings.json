@@ -1371,6 +1371,30 @@
             "quote": "Moneda destino",
             "amount": "Importe"
           }
+        },
+        {
+          "name": "Local PDF information",
+          "desc": "Información de PDF con Poppler",
+          "path": "/tools/pdf-info-local",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
+        },
+        {
+          "name": "Local PDF text",
+          "desc": "Extrae texto localmente, máximo 25 páginas",
+          "path": "/tools/pdf-text-local?pages=",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
+        },
+        {
+          "name": "Local OCR",
+          "desc": "OCR local inglés y español sin URL externa",
+          "path": "/tools/ocr-file?lang=",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
         }
       ]
     },

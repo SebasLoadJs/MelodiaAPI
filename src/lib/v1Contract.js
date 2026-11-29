@@ -103,6 +103,11 @@ function openapiDocument(baseUrl = '', { commercialOnly = false, env = process.e
       if (item.legacyPath === '/tools/pdf-compress') operation.responses[200] = { description:'Compressed PDF',content:{'application/pdf':{schema:{type:'string',format:'binary'}}} }
       paths['/v1' + item.legacyPath] = { post: operation }
     }
+    if (['/tools/pdf-info-local','/tools/pdf-text-local','/tools/ocr-file'].includes(item.legacyPath)) {
+      const operation = paths['/v1' + item.legacyPath].get
+      operation.requestBody = { required: true, content: { 'multipart/form-data': { schema: { type: 'object', required: ['file'], properties: { file: { type: 'string', format: 'binary' } } } } } }
+      paths['/v1' + item.legacyPath] = { post: operation }
+    }
     if (multipartPaths.has(item.legacyPath) || item.legacyPath === '/imagecreator/quote') {
       const operation = paths['/v1' + item.legacyPath].get
       operation.parameters = []

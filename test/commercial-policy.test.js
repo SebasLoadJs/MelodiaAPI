@@ -6,7 +6,7 @@ const {approved,canServe,visibleCategories,operatorBase}=require('../src/lib/com
 const {openapiDocument}=require('../src/lib/v1Contract')
 test('all registered routes have explicit commercial inventory and fail closed',()=>{
  const paths=settings.categories.flatMap(c=>c.items.map(i=>i.path.split('?')[0]))
- assert.equal(paths.length,171)
+ assert.equal(paths.length,174)
  for(const p of paths)assert.ok(manifest.routes[p],p)
  assert.equal(approved('/tools/uuid',{}),true)
  for(const p of ['/search/movie','/search/music-track','/download/spotify-direct','/v1/download/ytmp3','/tools/text-to-speech','/tools/unknown'])assert.equal(canServe(p,{}),false,p)
@@ -22,6 +22,9 @@ test('native and self-hosted routes require specific configuration',()=>{
  assert.equal(approved('/ai/chat',{...env,AI_GATEWAY_BASE_URL:'https://api.openai.com/v1'}),false)
  assert.equal(approved('/search/movie',{COMMERCIAL_SELF_HOSTED_ROUTES:'/search/movie'}),false)
  assert.equal(operatorBase('http://user:password@litellm:4000'),false)
+ assert.equal(operatorBase('http://10.evil.test'),false)
+ assert.equal(canServe('/TOOLS/UUID',{}),true)
+ assert.equal(canServe('/DOWNLOAD/YTMP3',{}),false)
 })
 test('public catalog and OpenAPI only advertise eligible routes',()=>{
  const visible=visibleCategories(settings.categories,{})

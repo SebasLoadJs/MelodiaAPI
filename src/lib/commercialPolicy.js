@@ -1,5 +1,6 @@
 'use strict'
 const manifest=require('../commercial-policy.json')
+const net=require('node:net')
 function canonical(path){
  if(typeof path!=='string')return ''
  let p=path.split('?')[0].toLowerCase().replace(/\/+$/,'')
@@ -16,7 +17,7 @@ function operatorBase(raw){
   return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password&&!u.search&&!u.hash&&(
    ['localhost','127.0.0.1','[::1]'].includes(u.hostname)||
    /^[a-z][a-z0-9-]*$/.test(u.hostname)||
-   /^10\./.test(u.hostname)||/^192\.168\./.test(u.hostname)||/^172\.(1[6-9]|2[0-9]|3[01])\./.test(u.hostname)
+   (net.isIP(u.hostname)===4&&(/^10\./.test(u.hostname)||/^192\.168\./.test(u.hostname)||/^172\.(1[6-9]|2[0-9]|3[01])\./.test(u.hostname)))
   )
  }catch{return false}
 }

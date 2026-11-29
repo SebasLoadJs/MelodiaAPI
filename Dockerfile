@@ -22,6 +22,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         chromium \
         ffmpeg \
         libchromaprint-tools \
+        poppler-utils \
+        tesseract-ocr \
+        tesseract-ocr-eng \
+        tesseract-ocr-spa \
         ca-certificates \
         curl \
         fonts-liberation \

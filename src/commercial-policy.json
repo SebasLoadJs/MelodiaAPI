@@ -895,6 +895,24 @@
       "class": "hold",
       "provider": "Spotify",
       "reason": "Content and platform rights not established"
+    },
+    "/tools/pdf-info-local": {
+      "class": "native",
+      "provider": "Poppler",
+      "flag": "LOCAL_DOCUMENTS_ENABLED",
+      "reason": "Local processing; explicit isolated deployment required"
+    },
+    "/tools/pdf-text-local": {
+      "class": "native",
+      "provider": "Poppler",
+      "flag": "LOCAL_DOCUMENTS_ENABLED",
+      "reason": "Local processing; explicit isolated deployment required"
+    },
+    "/tools/ocr-file": {
+      "class": "native",
+      "provider": "Tesseract + Sharp",
+      "flag": "LOCAL_OCR_ENABLED",
+      "reason": "Local processing; explicit isolated deployment required"
     }
   }
 }

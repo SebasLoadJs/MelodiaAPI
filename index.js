@@ -1390,8 +1390,9 @@ const apiPrefixes = [
 ];
 
 function isApiPath(reqPath) {
-  if (reqPath.startsWith('/v1/')) return true
-  return apiPrefixes.some((prefix) => reqPath.startsWith(prefix));
+  const normalized = String(reqPath || '').toLowerCase()
+  if (normalized.startsWith('/v1/')) return true
+  return apiPrefixes.some((prefix) => normalized.startsWith(prefix));
 }
 
 function isHttpUrl(value) {
