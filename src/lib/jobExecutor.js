@@ -1,9 +1,11 @@
 const { Writable } = require('node:stream')
 const { EventEmitter } = require('node:events')
 const { taskRoutes } = require('./jobInputs')
+const commercial = require('./commercialPolicy')
 
-async function executeTask(app, job, { storage, signal, maxBytes = 64 * 1024 * 1024 } = {}) {
+async function executeTask(app, job, { storage, signal, maxBytes = 64 * 1024 * 1024, policy = commercial.approved } = {}) {
   if (signal?.aborted) throw signal.reason
+  if (!policy(taskRoutes[job.kind])) throw Object.assign(new Error('Job endpoint not commercially enabled'), { statusCode: 503, code: 'COMMERCIAL_DISABLED' })
   const route = app._router.stack.find(layer => layer.route?.path === taskRoutes[job.kind])?.route
   if (!route) throw new Error('Job route unavailable')
   const object = storage.create()

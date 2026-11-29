@@ -1,5 +1,7 @@
 const crypto = require('node:crypto')
 const settings = require('../settings.json')
+const commercial = require('./commercialPolicy')
+const { taskRoutes } = require('./jobInputs')
 
 const catalog = (settings.categories || []).flatMap(category => (category.items || []).map(item => ({
   ...item, category: category.name, legacyPath: item.path.split('?')[0]
@@ -37,7 +39,7 @@ function contractMiddleware(req, res, next) {
   return next()
 }
 
-function openapiDocument(baseUrl = '') {
+function openapiDocument(baseUrl = '', { commercialOnly = false, env = process.env } = {}) {
   const response = { description: 'JSON response or the documented binary content', content: {
     'application/json': { schema: { $ref: '#/components/schemas/Response' } },
     'application/octet-stream': { schema: { type: 'string', format: 'binary' } }
@@ -45,6 +47,7 @@ function openapiDocument(baseUrl = '') {
   const paths = {}
   const multipartPaths = new Set(['/tools/upload', '/tools/whatmusic'])
   for (const item of catalog) {
+    if (commercialOnly && !commercial.approved(item.legacyPath, env)) continue
     const parameters = [...new URL(item.path, 'https://example.invalid').searchParams.keys()].filter(key => !['apikey', 'api_key', 'apiKey'].includes(key))
     paths['/v1' + item.legacyPath] = { get: {
       operationId: item.legacyPath.slice(1).replace(/[^a-zA-Z0-9]+/g, '_'),
@@ -109,7 +112,7 @@ function openapiDocument(baseUrl = '') {
       paths['/v1' + item.legacyPath] = { post: operation }
     }
   }
-  paths['/v1/tools/qr'] = { get: { ...paths['/v1/tools/txt2qr'].get, operationId: 'tools_qr' } }
+  if (paths['/v1/tools/txt2qr']) paths['/v1/tools/qr'] = { get: { ...paths['/v1/tools/txt2qr'].get, operationId: 'tools_qr' } }
   const operation = (operationId, summary, extras = {}) => ({ operationId, summary, tags: ['Developer platform'], responses: { 200: response, 201: response, 202: response, 400: response, 401: response, 403: response, 404: response, 429: response, 503: response }, ...extras })
   const body = schema => ({ required: true, content: { 'application/json': { schema } } })
   const id = { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }
@@ -126,8 +129,8 @@ function openapiDocument(baseUrl = '') {
   paths['/v1/usage'] = { get: operation('usage_summary', 'Consumo y resultados del mes UTC; no cobra créditos', { parameters: [{ name: 'projectId', in: 'query', required: false, schema: { type: 'string', format: 'uuid' } }] }) }
   const urlInput = { type: 'object', required: ['url'], additionalProperties: false, properties: { url: { type: 'string', format: 'uri', maxLength: 2048 } } }
   const textInput = { type: 'object', required: ['text'], additionalProperties: false, properties: { text: { type: 'string', minLength: 1, maxLength: 500 }, lang: { type: 'string', pattern: '^[a-z]{2}(-[A-Z]{2})?$' } } }
-  const jobSchemas = ['ocr', 'screenshot', 'youtube-audio', 'tts'].map(kind => ({ type: 'object', required: ['kind', 'input'], additionalProperties: false, properties: { kind: { const: kind }, input: kind === 'tts' ? textInput : urlInput } }))
-  paths['/v1/jobs'] = { post: operation('jobs_create', 'Reserva créditos y programa trabajo; necesita workers', { requestBody: body({ oneOf: jobSchemas }) }) }
+  const jobSchemas = ['ocr', 'screenshot', 'youtube-audio', 'tts'].filter(kind => !commercialOnly || commercial.approved(taskRoutes[kind], env)).map(kind => ({ type: 'object', required: ['kind', 'input'], additionalProperties: false, properties: { kind: { const: kind }, input: kind === 'tts' ? textInput : urlInput } }))
+  if (jobSchemas.length) paths['/v1/jobs'] = { post: operation('jobs_create', 'Reserva créditos y programa trabajo; necesita workers', { requestBody: body({ oneOf: jobSchemas }) }) }
   paths['/v1/jobs/{id}'] = { get: operation('jobs_get', 'Estado y resultado propio', { parameters: [id] }), delete: operation('jobs_cancel', 'Cancela y libera créditos', { parameters: [id] }) }
   paths['/v1/files/{id}'] = { get: operation('files_download', 'Archivo privado temporal', { parameters: [id], security: [{ bearerAuth: [] }, { signedMedia: [] }] }) }
   return { openapi: '3.1.0', info: { title: 'MelodiaAPI', version: '1.0.0', description: 'APIs para bots. Créditos solo por respuestas completadas con éxito. Los archivos usan enlaces temporales firmados.' },

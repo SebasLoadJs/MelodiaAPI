@@ -25,7 +25,7 @@ test('job executor invokes the local screenshot route and stores its original bu
     res.setHeader('Content-Type', 'image/png')
     res.send(bytes)
   })
-  const output = await executeTask(f.app, f.job, { storage: f.storage })
+  const output = await executeTask(f.app, f.job, { storage: f.storage, policy: () => true })
   assert.equal(output.mimeType, 'image/png')
   assert.equal(output.bytes, bytes.length)
   assert.deepEqual(await fs.readFile(path.join(f.root, output.objectKey)), bytes)
@@ -33,14 +33,14 @@ test('job executor invokes the local screenshot route and stores its original bu
 
 test('a successful JSON provider result returns JSON and removes its temporary object', async t => {
   const f = await fixture(t, (_req, res) => res.json({ result: { text: 'OCR text' } }))
-  const output = await executeTask(f.app, f.job, { storage: f.storage })
+  const output = await executeTask(f.app, f.job, { storage: f.storage, policy: () => true })
   assert.deepEqual(output, { result: { result: { text: 'OCR text' } }, bytes: 0 })
   assert.deepEqual(await fs.readdir(f.root), [])
 })
 
 test('provider HTTP errors never publish a job file', async t => {
   const f = await fixture(t, (_req, res) => res.status(503).json({ status: false, error: 'Provider unavailable' }))
-  await assert.rejects(executeTask(f.app, f.job, { storage: f.storage }), error => error.statusCode === 503)
+  await assert.rejects(executeTask(f.app, f.job, { storage: f.storage, policy: () => true }), error => error.statusCode === 503)
   assert.deepEqual(await fs.readdir(f.root), [])
 })
 
@@ -49,13 +49,13 @@ test('oversized streamed output is rejected and removed', async t => {
     res.setHeader('Content-Type', 'image/png')
     res.end(Buffer.alloc(17))
   })
-  await assert.rejects(executeTask(f.app, f.job, { storage: f.storage, maxBytes: 16 }), /maximum size/)
+  await assert.rejects(executeTask(f.app, f.job, { storage: f.storage, policy: () => true, maxBytes: 16 }), /maximum size/)
   assert.deepEqual(await fs.readdir(f.root), [])
 })
 
 test('a handler error propagated through next rejects and removes its object', async t => {
   const f = await fixture(t, (_req, _res, next) => next(new Error('Screenshot failed')))
-  await assert.rejects(executeTask(f.app, f.job, { storage: f.storage }), /Screenshot failed/)
+  await assert.rejects(executeTask(f.app, f.job, { storage: f.storage, policy: () => true }), /Screenshot failed/)
   assert.deepEqual(await fs.readdir(f.root), [])
 })
 
@@ -64,7 +64,7 @@ test('an already canceled job cannot invoke the provider route', async t => {
   const f = await fixture(t, (_req, res) => { called = true; res.end('unexpected') })
   const controller = new AbortController()
   controller.abort(new Error('Canceled before execution'))
-  await assert.rejects(executeTask(f.app, f.job, { storage: f.storage, signal: controller.signal }), /Canceled before execution/)
+  await assert.rejects(executeTask(f.app, f.job, { storage: f.storage, policy: () => true, signal: controller.signal }), /Canceled before execution/)
   assert.equal(called, false)
   assert.deepEqual(await fs.readdir(f.root), [])
 })
@@ -74,10 +74,18 @@ test('a deadline abort rejects a pending provider promise and cleans up its obje
   const handlerEntered = new Promise(resolve => { entered = resolve })
   const f = await fixture(t, () => { entered(); return new Promise(() => {}) })
   const controller = new AbortController()
-  const execution = executeTask(f.app, f.job, { storage: f.storage, signal: controller.signal })
+  const execution = executeTask(f.app, f.job, { storage: f.storage, policy: () => true, signal: controller.signal })
   const rejection = assert.rejects(execution, /Job deadline exceeded/)
   await handlerEntered
   controller.abort(new Error('Job deadline exceeded'))
   await rejection
+  assert.deepEqual(await fs.readdir(f.root), [])
+})
+
+test('commercial policy blocks queued legacy jobs before invoking handlers', async t => {
+  let called = false
+  const f = await fixture(t, () => { called = true })
+  await assert.rejects(executeTask(f.app, f.job, { storage: f.storage }), { code: 'COMMERCIAL_DISABLED' })
+  assert.equal(called, false)
   assert.deepEqual(await fs.readdir(f.root), [])
 })

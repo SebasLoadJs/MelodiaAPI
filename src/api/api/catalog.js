@@ -1,6 +1,7 @@
 'use strict'
 
 const settings = require('../../settings.json')
+const { visibleCategories } = require('../../lib/commercialPolicy')
 
 function categoryId(name) {
   return String(name || '')
@@ -29,7 +30,7 @@ function publicCategory(category) {
 
 module.exports = function (app) {
   app.get('/api/categories', (req, res) => {
-    const result = (settings.categories || []).map(category => {
+    const result = visibleCategories(settings.categories).map(category => {
       const value = publicCategory(category)
       return { id: value.id, name: value.name, endpoints: value.items.length }
     })
@@ -38,7 +39,7 @@ module.exports = function (app) {
 
   app.get('/api/catalog', (req, res) => {
     const requested = categoryId(req.query && req.query.category)
-    const categories = (settings.categories || [])
+    const categories = visibleCategories(settings.categories)
       .map(publicCategory)
       .filter(category => !requested || category.id === requested)
     const endpoints = categories.reduce((total, category) => total + category.items.length, 0)

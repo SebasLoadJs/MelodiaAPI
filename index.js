@@ -34,6 +34,7 @@ const redisServices = createRedisServices()
 const stripeBilling = require('./src/lib/stripeBilling').createStripeBilling()
 const { authorizeMedia } = require('./src/lib/mediaAuthorization')
 const { contractMiddleware, openapiDocument } = require('./src/lib/v1Contract')
+const commercial = require('./src/lib/commercialPolicy')
 const { createUsageAccounting, creditsFor } = require('./src/lib/usageAccounting')
 const usageAccounting = createUsageAccounting()
 const creditWeights = JSON.parse(process.env.API_CREDIT_WEIGHTS || '{}')
@@ -130,7 +131,7 @@ const requestBodyLimit = String(process.env.REQUEST_BODY_LIMIT || '256kb')
 app.use(express.json({ limit: requestBodyLimit }));
 app.use(express.urlencoded({ extended: false, limit: requestBodyLimit }));
 
-app.get('/openapi.json', (req, res) => res.json(openapiDocument(process.env.PUBLIC_BASE_URL || '')))
+app.get('/openapi.json', (req, res) => res.json(openapiDocument(process.env.PUBLIC_BASE_URL || '', { commercialOnly: true })))
 app.get('/reference', require('@scalar/express-api-reference').apiReference({ url: '/openapi.json', cdn: 'https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.73.1/dist/browser/standalone.js' }))
 
 // Uploaded assets
@@ -1246,6 +1247,7 @@ function publicSettings(full) {
             delete clone.apiSettings.apikey
             delete clone.apiSettings.apiKey
         }
+        clone.categories = commercial.visibleCategories(clone.categories)
         return clone
     } catch {
         return {}
@@ -1785,6 +1787,7 @@ app.use((req, res, next) => {
 
     // AI
     if (p.startsWith('/ai/')) {
+        if (p === '/ai/models') return next()
         if (p === '/ai/deepseek') {
             if (!req.query.prompt) return missingParam(res, 'prompt')
             if (String(req.query.prompt).length > 8000) return invalidParam(res, 'prompt', 'demasiado largo')
@@ -1822,6 +1825,8 @@ app.use((req, res, next) => {
 
     // Search
     if (p.startsWith('/search/')) {
+        const configured = (settings.categories || []).flatMap(c => c.items || []).find(i => String(i.path).split('?')[0] === p)
+        if (configured && !new URL(configured.path, 'https://example.invalid').searchParams.has('q')) return next()
         if (!req.query.q) return missingParam(res, 'q')
         if (String(req.query.q).length > 500) return invalidParam(res, 'q', 'demasiado largo')
         return next()
@@ -1875,6 +1880,7 @@ app.use(async (req, res, next) => {
             findUser: async id => (await query('SELECT role FROM users WHERE id = $1', [id])).rows[0]
         })
         if (!actor) return res.status(401).json({ status: false, code: 401, error: 'Enlace de archivo invalido o caducado' })
+        if (!commercial.canServe(req.path)) return commercial.blockedResponse(res)
         req.apiActor = req.apiAuth = { userId: actor.userId, apiKeyId: actor.apiKeyId, projectId: actor.projectId || null, mediaVersion: actor.mediaVersion, via: 'signed_media' }
         res.setHeader('Cache-Control', 'private, no-store')
         res.setHeader('Referrer-Policy', 'no-referrer')
@@ -1924,6 +1930,8 @@ app.use(async (req, res, next) => {
             }
         }
     }
+
+    if (!commercial.canServe(req.path)) return commercial.blockedResponse(res)
 
     // No actor (optional mode) => allow without billing.
     if (!actorUid) return next()

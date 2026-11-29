@@ -1,6 +1,7 @@
 const crypto = require('node:crypto')
 const { query, tx } = require('../lib/db')
-const { jobInput } = require('../lib/jobInputs')
+const { jobInput, taskRoutes } = require('../lib/jobInputs')
+const commercial = require('../lib/commercialPolicy')
 const { createUsageAccounting } = require('../lib/usageAccounting')
 const { buildSelfApiUrl } = require('../lib/apiUrlAuth')
 const { pipeline } = require('node:stream/promises')
@@ -10,6 +11,7 @@ module.exports = function registerJobs(app, { queue, storage, read = query, tran
   app.post('/v1/jobs', async (req, res) => {
     const parsed = jobInput.safeParse(req.body)
     if (!parsed.success) return res.status(400).json({ status: false, error: 'Trabajo o parametros invalidos' })
+    if (!commercial.approved(taskRoutes[parsed.data.kind])) return commercial.blockedResponse(res)
     if (!req.apiAuth?.userId || !req.usageReservation) return res.status(401).json({ status: false, error: 'Autenticacion requerida' })
     if (!queue || !await queue.available()) return res.status(503).json({ status: false, error: 'Workers no disponibles' })
     const id = crypto.randomUUID()

@@ -1,0 +1,900 @@
+{
+  "schemaVersion": 1,
+  "routes": {
+    "/ai/venicechat": {
+      "class": "hold",
+      "provider": "AI (Inteligencia artificial) legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/ai/openai": {
+      "class": "hold",
+      "provider": "AI (Inteligencia artificial) legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/ai/deepseek": {
+      "class": "hold",
+      "provider": "AI (Inteligencia artificial) legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/ai/qwen-max": {
+      "class": "hold",
+      "provider": "AI (Inteligencia artificial) legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/ai/hydromind": {
+      "class": "hold",
+      "provider": "AI (Inteligencia artificial) legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/ai/models": {
+      "class": "selfhost",
+      "provider": "Private AI gateway",
+      "flag": "AI_GATEWAY_ENABLED",
+      "baseEnv": "AI_GATEWAY_BASE_URL",
+      "reason": "Operator-managed instance and route-specific approval required"
+    },
+    "/ai/chat": {
+      "class": "selfhost",
+      "provider": "Private AI gateway",
+      "flag": "AI_GATEWAY_ENABLED",
+      "baseEnv": "AI_GATEWAY_BASE_URL",
+      "reason": "Operator-managed instance and route-specific approval required"
+    },
+    "/ai/embeddings": {
+      "class": "selfhost",
+      "provider": "Private AI gateway",
+      "flag": "AI_GATEWAY_ENABLED",
+      "baseEnv": "AI_GATEWAY_BASE_URL",
+      "reason": "Operator-managed instance and route-specific approval required"
+    },
+    "/ai/transcribe": {
+      "class": "selfhost",
+      "provider": "Private AI gateway",
+      "flag": "AI_GATEWAY_ENABLED",
+      "baseEnv": "AI_GATEWAY_BASE_URL",
+      "reason": "Operator-managed instance and route-specific approval required"
+    },
+    "/anime/animedao/hot": {
+      "class": "hold",
+      "provider": "Anime legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/anime/animedao/latest": {
+      "class": "hold",
+      "provider": "Anime legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/anime/animedao/search": {
+      "class": "hold",
+      "provider": "Anime legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/anime/reaction": {
+      "class": "hold",
+      "provider": "Anime legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/anime/manga": {
+      "class": "hold",
+      "provider": "Anime legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/anime/waifu": {
+      "class": "hold",
+      "provider": "Anime legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/anime/couple": {
+      "class": "hold",
+      "provider": "Anime legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/anime/ongoing": {
+      "class": "hold",
+      "provider": "Anime legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/anime/search": {
+      "class": "hold",
+      "provider": "Anime legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/anime/detail": {
+      "class": "hold",
+      "provider": "Anime legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/anime/download": {
+      "class": "hold",
+      "provider": "Anime legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/anime/metadata": {
+      "class": "hold",
+      "provider": "Jikan / MyAnimeList",
+      "reason": "Upstream data redistribution rights not established"
+    },
+    "/anime/characters-search": {
+      "class": "hold",
+      "provider": "Jikan / MyAnimeList",
+      "reason": "Upstream data redistribution rights not established"
+    },
+    "/anime/character": {
+      "class": "hold",
+      "provider": "Jikan / MyAnimeList",
+      "reason": "Upstream data redistribution rights not established"
+    },
+    "/anime/season": {
+      "class": "hold",
+      "provider": "Jikan / MyAnimeList",
+      "reason": "Upstream data redistribution rights not established"
+    },
+    "/anime/top": {
+      "class": "hold",
+      "provider": "Jikan / MyAnimeList",
+      "reason": "Upstream data redistribution rights not established"
+    },
+    "/anime/anilist-search": {
+      "class": "hold",
+      "provider": "AniList",
+      "reason": "Commercial permission not established"
+    },
+    "/anime/anilist-detail": {
+      "class": "hold",
+      "provider": "AniList",
+      "reason": "Commercial permission not established"
+    },
+    "/anime/anilist-manga": {
+      "class": "hold",
+      "provider": "AniList",
+      "reason": "Commercial permission not established"
+    },
+    "/anime/anilist-manga-detail": {
+      "class": "hold",
+      "provider": "AniList",
+      "reason": "Commercial permission not established"
+    },
+    "/download/ytmp3": {
+      "class": "hold",
+      "provider": "YouTube legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/download/ytmp4": {
+      "class": "hold",
+      "provider": "YouTube legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/download/ytdl": {
+      "class": "hold",
+      "provider": "YouTube legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/download/ytdl-v2": {
+      "class": "hold",
+      "provider": "YouTube legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/download/aio": {
+      "class": "hold",
+      "provider": "Downloader legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/download/tiktok": {
+      "class": "hold",
+      "provider": "Downloader legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/download/tiktok-v2": {
+      "class": "hold",
+      "provider": "Downloader legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/download/twitter": {
+      "class": "hold",
+      "provider": "Downloader legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/download/facebook": {
+      "class": "hold",
+      "provider": "Downloader legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/download/pinterest": {
+      "class": "hold",
+      "provider": "Downloader legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/download/snackvideo": {
+      "class": "hold",
+      "provider": "Downloader legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/download/soundcloud": {
+      "class": "hold",
+      "provider": "Downloader legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/download/terabox": {
+      "class": "hold",
+      "provider": "Downloader legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/download/xnxx": {
+      "class": "hold",
+      "provider": "Downloader legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/download/xvideos": {
+      "class": "hold",
+      "provider": "Downloader legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/download/9xbuddy": {
+      "class": "hold",
+      "provider": "Downloader legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/download/spotify": {
+      "class": "hold",
+      "provider": "Downloader legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/download/capcut": {
+      "class": "hold",
+      "provider": "Downloader legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/download/playspotify": {
+      "class": "hold",
+      "provider": "Downloader legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/download/gdrive": {
+      "class": "hold",
+      "provider": "Downloader legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/download/mediafire": {
+      "class": "hold",
+      "provider": "Downloader legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/download/videy": {
+      "class": "hold",
+      "provider": "Downloader legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/download/doodstream": {
+      "class": "hold",
+      "provider": "Downloader legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/download/media-resolve": {
+      "class": "hold",
+      "provider": "Cobalt",
+      "reason": "Upstream platform and content rights not established"
+    },
+    "/imagecreator/quote": {
+      "class": "hold",
+      "provider": "Image Creator legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/imagecreator/brat-animated": {
+      "class": "hold",
+      "provider": "Image Creator legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/imagecreator/sertifkat-tolol": {
+      "class": "hold",
+      "provider": "Jimp; bundled fonts require distribution review",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/imagecreator/brat": {
+      "class": "hold",
+      "provider": "Image Creator legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/orderkuota/createpayment": {
+      "class": "hold",
+      "provider": "Orderkuota Gateway legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/orderkuota/cekstatus": {
+      "class": "hold",
+      "provider": "Orderkuota Gateway legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/orderkuota/ceksaldo": {
+      "class": "hold",
+      "provider": "Orderkuota Gateway legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/random/ba": {
+      "class": "hold",
+      "provider": "Random legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/random/elaina": {
+      "class": "hold",
+      "provider": "Random legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/random/waifu": {
+      "class": "hold",
+      "provider": "Random legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/random/nsfw": {
+      "class": "hold",
+      "provider": "Random legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/random/papayang": {
+      "class": "hold",
+      "provider": "Random legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/random/snoopy": {
+      "class": "hold",
+      "provider": "Random legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/random/fact": {
+      "class": "hold",
+      "provider": "Random legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/search/youtube": {
+      "class": "hold",
+      "provider": "Search legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/search/gimage": {
+      "class": "hold",
+      "provider": "Search legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/search/playstore": {
+      "class": "hold",
+      "provider": "Search legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/search/npm": {
+      "class": "hold",
+      "provider": "npm registry",
+      "reason": "Hosted registry usage and metadata redistribution review pending"
+    },
+    "/search/tiktok": {
+      "class": "hold",
+      "provider": "Search legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/search/xnxx": {
+      "class": "hold",
+      "provider": "Search legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/search/xvideos": {
+      "class": "hold",
+      "provider": "Search legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/search/lyrics": {
+      "class": "hold",
+      "provider": "Lyrics providers",
+      "reason": "Copyright and redistribution rights not established"
+    },
+    "/search/sfile": {
+      "class": "hold",
+      "provider": "Search legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/search/fdroid": {
+      "class": "hold",
+      "provider": "Search legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/search/pinterest": {
+      "class": "hold",
+      "provider": "Search legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/search/web": {
+      "class": "hold",
+      "provider": "Search legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/search/google": {
+      "class": "hold",
+      "provider": "Search legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/search/wikipedia": {
+      "class": "hold",
+      "provider": "Search legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/search/pokemon": {
+      "class": "hold",
+      "provider": "PokéAPI",
+      "reason": "Data and franchise IP review pending"
+    },
+    "/search/tenor": {
+      "class": "hold",
+      "provider": "Search legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/search/booru": {
+      "class": "hold",
+      "provider": "Search legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/search/music-recordings": {
+      "class": "hold",
+      "provider": "MusicBrainz hosted API",
+      "reason": "Commercial hosted access not established; evaluate local data"
+    },
+    "/search/music-artists": {
+      "class": "hold",
+      "provider": "MusicBrainz hosted API",
+      "reason": "Commercial hosted access not established; evaluate local data"
+    },
+    "/search/music-albums": {
+      "class": "hold",
+      "provider": "MusicBrainz hosted API",
+      "reason": "Commercial hosted access not established; evaluate local data"
+    },
+    "/search/music-track": {
+      "class": "hold",
+      "provider": "MusicBrainz hosted API",
+      "reason": "Commercial hosted access not established; evaluate local data"
+    },
+    "/search/metasearch": {
+      "class": "hold",
+      "provider": "SearXNG",
+      "reason": "Self-hosting does not grant search-engine/content redistribution rights"
+    },
+    "/search/news": {
+      "class": "hold",
+      "provider": "SearXNG",
+      "reason": "Self-hosting does not grant search-engine/content redistribution rights"
+    },
+    "/search/images": {
+      "class": "hold",
+      "provider": "SearXNG",
+      "reason": "Self-hosting does not grant search-engine/content redistribution rights"
+    },
+    "/search/music-artist": {
+      "class": "hold",
+      "provider": "MusicBrainz hosted API",
+      "reason": "Commercial hosted access not established; evaluate local data"
+    },
+    "/search/music-album": {
+      "class": "hold",
+      "provider": "MusicBrainz hosted API",
+      "reason": "Commercial hosted access not established; evaluate local data"
+    },
+    "/search/music-isrc": {
+      "class": "hold",
+      "provider": "MusicBrainz hosted API",
+      "reason": "Commercial hosted access not established; evaluate local data"
+    },
+    "/search/music-identify": {
+      "class": "hold",
+      "provider": "AcoustID",
+      "reason": "Hosted commercial use requires agreement"
+    },
+    "/search/movies": {
+      "class": "hold",
+      "provider": "TMDB",
+      "reason": "Commercial licence not established"
+    },
+    "/search/movie": {
+      "class": "hold",
+      "provider": "TMDB",
+      "reason": "Commercial licence not established"
+    },
+    "/search/tv-shows": {
+      "class": "hold",
+      "provider": "TVmaze",
+      "reason": "Attribution and share-alike review pending"
+    },
+    "/search/tv-show": {
+      "class": "hold",
+      "provider": "TVmaze",
+      "reason": "Attribution and share-alike review pending"
+    },
+    "/search/tv-episodes": {
+      "class": "hold",
+      "provider": "TVmaze",
+      "reason": "Attribution and share-alike review pending"
+    },
+    "/search/games": {
+      "class": "hold",
+      "provider": "RAWG",
+      "reason": "Redistribution rights not established"
+    },
+    "/search/game": {
+      "class": "hold",
+      "provider": "RAWG",
+      "reason": "Redistribution rights not established"
+    },
+    "/search/books": {
+      "class": "hold",
+      "provider": "Open Library",
+      "reason": "Data/cover/description rights and hosted usage review pending"
+    },
+    "/search/book": {
+      "class": "hold",
+      "provider": "Open Library",
+      "reason": "Data/cover/description rights and hosted usage review pending"
+    },
+    "/search/book-isbn": {
+      "class": "hold",
+      "provider": "Open Library",
+      "reason": "Data/cover/description rights and hosted usage review pending"
+    },
+    "/search/itunes-songs": {
+      "class": "hold",
+      "provider": "Apple iTunes",
+      "reason": "Store data redistribution review pending"
+    },
+    "/search/itunes-albums": {
+      "class": "hold",
+      "provider": "Apple iTunes",
+      "reason": "Store data redistribution review pending"
+    },
+    "/search/itunes-artists": {
+      "class": "hold",
+      "provider": "Apple iTunes",
+      "reason": "Store data redistribution review pending"
+    },
+    "/search/itunes-lookup": {
+      "class": "hold",
+      "provider": "Apple iTunes",
+      "reason": "Store data redistribution review pending"
+    },
+    "/search/lyrics-catalog": {
+      "class": "hold",
+      "provider": "Lyrics providers",
+      "reason": "Copyright and redistribution rights not established"
+    },
+    "/search/lyrics-synced": {
+      "class": "hold",
+      "provider": "Lyrics providers",
+      "reason": "Copyright and redistribution rights not established"
+    },
+    "/search/steam-players": {
+      "class": "hold",
+      "provider": "Steamworks",
+      "reason": "Commercial usage review pending"
+    },
+    "/search/youtube-video": {
+      "class": "hold",
+      "provider": "YouTube Data API",
+      "reason": "Commercial API redistribution restrictions"
+    },
+    "/search/youtube-channel": {
+      "class": "hold",
+      "provider": "YouTube Data API",
+      "reason": "Commercial API redistribution restrictions"
+    },
+    "/search/youtube-playlist": {
+      "class": "hold",
+      "provider": "YouTube Data API",
+      "reason": "Commercial API redistribution restrictions"
+    },
+    "/search/youtube-playlist-items": {
+      "class": "hold",
+      "provider": "YouTube Data API",
+      "reason": "Commercial API redistribution restrictions"
+    },
+    "/search/pokemon-species": {
+      "class": "hold",
+      "provider": "PokéAPI",
+      "reason": "Data and franchise IP review pending"
+    },
+    "/search/pokemon-ability": {
+      "class": "hold",
+      "provider": "PokéAPI",
+      "reason": "Data and franchise IP review pending"
+    },
+    "/search/pokemon-move": {
+      "class": "hold",
+      "provider": "PokéAPI",
+      "reason": "Data and franchise IP review pending"
+    },
+    "/search/pokemon-type": {
+      "class": "hold",
+      "provider": "PokéAPI",
+      "reason": "Data and franchise IP review pending"
+    },
+    "/search/crypto-prices": {
+      "class": "hold",
+      "provider": "CoinGecko",
+      "reason": "Commercial redistribution rights not established"
+    },
+    "/search/crypto-markets": {
+      "class": "hold",
+      "provider": "CoinGecko",
+      "reason": "Commercial redistribution rights not established"
+    },
+    "/stalk/npm": {
+      "class": "hold",
+      "provider": "npm registry",
+      "reason": "Hosted registry usage and metadata redistribution review pending"
+    },
+    "/stalk/instagram": {
+      "class": "hold",
+      "provider": "Stalker legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/stalk/github": {
+      "class": "hold",
+      "provider": "GitHub",
+      "reason": "Hosted API and user-data usage review pending"
+    },
+    "/stalk/tiktok": {
+      "class": "hold",
+      "provider": "Stalker legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/stalk/youtube": {
+      "class": "hold",
+      "provider": "Stalker legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/tools/github": {
+      "class": "hold",
+      "provider": "GitHub",
+      "reason": "Hosted API and user-data usage review pending"
+    },
+    "/tools/npm-package": {
+      "class": "hold",
+      "provider": "npm registry",
+      "reason": "Hosted registry usage and metadata redistribution review pending"
+    },
+    "/tools/upload": {
+      "class": "hold",
+      "provider": "Catbox",
+      "reason": "Third-party storage and commercial use review pending"
+    },
+    "/tools/whatmusic": {
+      "class": "hold",
+      "provider": "ACRCloud",
+      "reason": "Commercial provider access not established"
+    },
+    "/tools/ip-tracker": {
+      "class": "hold",
+      "provider": "Tools legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/tools/text-to-speech": {
+      "class": "hold",
+      "provider": "iMyFone",
+      "reason": "Third-party voice rights and provider access not established"
+    },
+    "/tools/ocr": {
+      "class": "hold",
+      "provider": "Tesseract.js + remote image",
+      "reason": "Local language assets and remote URL isolation need review"
+    },
+    "/tools/ssweb": {
+      "class": "hold",
+      "provider": "Browser / remote websites",
+      "reason": "Network isolation and third-party content rights need review"
+    },
+    "/tools/txt2qr": {
+      "class": "local",
+      "provider": "QRCode; local",
+      "reason": "Local computation; no paid upstream request"
+    },
+    "/tools/base64": {
+      "class": "local",
+      "provider": "Node Buffer",
+      "reason": "Local computation; no paid upstream request"
+    },
+    "/tools/hash": {
+      "class": "local",
+      "provider": "Node crypto",
+      "reason": "Local computation; no paid upstream request"
+    },
+    "/tools/urlcodec": {
+      "class": "local",
+      "provider": "Node URL encoding",
+      "reason": "Local computation; no paid upstream request"
+    },
+    "/tools/slugify": {
+      "class": "local",
+      "provider": "Local text processing",
+      "reason": "Local computation; no paid upstream request"
+    },
+    "/tools/uuid": {
+      "class": "local",
+      "provider": "Node crypto",
+      "reason": "Local computation; no paid upstream request"
+    },
+    "/tools/bmkg/gempa": {
+      "class": "hold",
+      "provider": "Tools legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/tools/emojitogif": {
+      "class": "hold",
+      "provider": "Tools legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/tools/emojimix": {
+      "class": "hold",
+      "provider": "Tools legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/tools/saveweb2zip": {
+      "class": "hold",
+      "provider": "Browser / remote websites",
+      "reason": "Network isolation and third-party content rights need review"
+    },
+    "/tools/stockgag": {
+      "class": "hold",
+      "provider": "Tools legacy provider",
+      "reason": "Provider, content rights, commercial terms or security not verified"
+    },
+    "/tools/text-stats": {
+      "class": "local",
+      "provider": "Local text processing",
+      "reason": "Local computation; no paid upstream request"
+    },
+    "/tools/json-format": {
+      "class": "local",
+      "provider": "Native JSON",
+      "reason": "Local computation; no paid upstream request"
+    },
+    "/tools/url-parse": {
+      "class": "local",
+      "provider": "Native URL; no network",
+      "reason": "Local computation; no paid upstream request"
+    },
+    "/tools/random-token": {
+      "class": "local",
+      "provider": "Node crypto",
+      "reason": "Local computation; no paid upstream request"
+    },
+    "/tools/translate": {
+      "class": "selfhost",
+      "provider": "LibreTranslate",
+      "flag": "LIBRETRANSLATE_ENABLED",
+      "baseEnv": "LIBRETRANSLATE_BASE_URL",
+      "reason": "Operator-managed instance and route-specific approval required"
+    },
+    "/tools/detect-language": {
+      "class": "selfhost",
+      "provider": "LibreTranslate",
+      "flag": "LIBRETRANSLATE_ENABLED",
+      "baseEnv": "LIBRETRANSLATE_BASE_URL",
+      "reason": "Operator-managed instance and route-specific approval required"
+    },
+    "/tools/languages": {
+      "class": "selfhost",
+      "provider": "LibreTranslate",
+      "flag": "LIBRETRANSLATE_ENABLED",
+      "baseEnv": "LIBRETRANSLATE_BASE_URL",
+      "reason": "Operator-managed instance and route-specific approval required"
+    },
+    "/tools/weather": {
+      "class": "hold",
+      "provider": "Open-Meteo",
+      "reason": "Public hosted commercial access not established; self-host review pending"
+    },
+    "/tools/image-convert": {
+      "class": "native",
+      "provider": "FFmpeg",
+      "flag": "MEDIA_PROCESSING_ENABLED",
+      "reason": "Local native processing; explicit isolation flag required"
+    },
+    "/tools/audio-convert": {
+      "class": "native",
+      "provider": "FFmpeg",
+      "flag": "MEDIA_PROCESSING_ENABLED",
+      "reason": "Local native processing; explicit isolation flag required"
+    },
+    "/tools/video-thumbnail": {
+      "class": "native",
+      "provider": "FFmpeg",
+      "flag": "MEDIA_PROCESSING_ENABLED",
+      "reason": "Local native processing; explicit isolation flag required"
+    },
+    "/tools/remove-background": {
+      "class": "selfhost",
+      "provider": "Rembg; model licence",
+      "flag": "REMBG_ENABLED",
+      "baseEnv": "REMBG_BASE_URL",
+      "reason": "Operator-managed instance and route-specific approval required"
+    },
+    "/tools/office-pdf": {
+      "class": "selfhost",
+      "provider": "Gotenberg",
+      "flag": "GOTENBERG_ENABLED",
+      "baseEnv": "GOTENBERG_BASE_URL",
+      "reason": "Operator-managed instance and route-specific approval required"
+    },
+    "/tools/image-info": {
+      "class": "native",
+      "provider": "Sharp",
+      "flag": "SHARP_ENABLED",
+      "reason": "Local native processing; explicit isolation flag required"
+    },
+    "/tools/image-transform": {
+      "class": "native",
+      "provider": "Sharp",
+      "flag": "SHARP_ENABLED",
+      "reason": "Local native processing; explicit isolation flag required"
+    },
+    "/tools/audio-metadata": {
+      "class": "native",
+      "provider": "Music Metadata",
+      "flag": "MUSIC_METADATA_ENABLED",
+      "reason": "Local native processing; explicit isolation flag required"
+    },
+    "/tools/audio-cover": {
+      "class": "native",
+      "provider": "Music Metadata + Sharp",
+      "flag": "MUSIC_METADATA_ENABLED",
+      "reason": "Local native processing; explicit isolation flag required"
+    },
+    "/tools/audio-fingerprint": {
+      "class": "native",
+      "provider": "Chromaprint + FFmpeg",
+      "flag": "CHROMAPRINT_ENABLED",
+      "reason": "Local native processing; explicit isolation flag required"
+    },
+    "/tools/pdf-compress": {
+      "class": "selfhost",
+      "provider": "Stirling PDF",
+      "flag": "STIRLING_PDF_ENABLED",
+      "baseEnv": "STIRLING_PDF_BASE_URL",
+      "reason": "Operator-managed instance and route-specific approval required"
+    },
+    "/tools/pdf-text": {
+      "class": "selfhost",
+      "provider": "Stirling PDF",
+      "flag": "STIRLING_PDF_ENABLED",
+      "baseEnv": "STIRLING_PDF_BASE_URL",
+      "reason": "Operator-managed instance and route-specific approval required"
+    },
+    "/tools/exchange-rates": {
+      "class": "hold",
+      "provider": "Frankfurter hosted API",
+      "reason": "Data source attribution and commercial hosted use review pending"
+    },
+    "/tools/currency-convert": {
+      "class": "hold",
+      "provider": "Frankfurter hosted API",
+      "reason": "Data source attribution and commercial hosted use review pending"
+    },
+    "/api/status": {
+      "class": "platform",
+      "provider": "MelodiaAPI",
+      "reason": "Platform operation; not a resold provider"
+    },
+    "/api/categories": {
+      "class": "platform",
+      "provider": "MelodiaAPI",
+      "reason": "Platform operation; not a resold provider"
+    },
+    "/api/catalog": {
+      "class": "platform",
+      "provider": "MelodiaAPI",
+      "reason": "Platform operation; not a resold provider"
+    },
+    "/download/spotify-direct": {
+      "class": "hold",
+      "provider": "Spotify",
+      "reason": "Content and platform rights not established"
+    },
+    "/download/spotify-preview": {
+      "class": "hold",
+      "provider": "Spotify",
+      "reason": "Content and platform rights not established"
+    }
+  }
+}
