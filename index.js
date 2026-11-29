@@ -38,7 +38,8 @@ const commercial = require('./src/lib/commercialPolicy')
 const { jobInput, taskRoutes } = require('./src/lib/jobInputs')
 const { createUsageAccounting, creditsFor } = require('./src/lib/usageAccounting')
 const usageAccounting = createUsageAccounting()
-const creditWeights = JSON.parse(process.env.API_CREDIT_WEIGHTS || '{}')
+const { byPath: catalogByPath, describe: describeOperation, readCreditWeights } = require('./src/lib/operationRegistry')
+const creditWeights = readCreditWeights()
 
 const app = express();
 app.enable('case sensitive routing')
@@ -1248,7 +1249,10 @@ function publicSettings(full) {
             delete clone.apiSettings.apikey
             delete clone.apiSettings.apiKey
         }
-        clone.categories = commercial.visibleCategories(clone.categories)
+        clone.categories = commercial.visibleCategories(clone.categories).map(category => ({ ...category, items: category.items.flatMap(item => {
+            const record = catalogByPath.get(String(item.path).split('?')[0])
+            return record ? [{ ...item, ...describeOperation(record, { weights: creditWeights }) }] : []
+        }) })).filter(category => category.items.length)
         return clone
     } catch {
         return {}

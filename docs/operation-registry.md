@@ -1,0 +1,7 @@
+# Operation registry — phase 1
+
+The registry derives stable operation and product identifiers, explicit HTTP methods, legacy and v1 paths, scopes and standard credit weights from the registered inventory. The three old POST declarations were corrected. OpenAPI and /api/catalog expose the same descriptors; the catalog also exposes the OpenAPI query parameters, request body and response content types. The sanitized settings view exposes descriptors for the future browser client. The billing gateway shares the credit weight reader. Anonymous requests and other billing exceptions are not price promises: the value is the standard operation weight.
+
+Availability "configured" means the existing commercial eligibility/configuration gate passed, not proof of a successful live request. Health remains "unknown" until a real probe exists. Legacy status remains for compatibility; do not display it as an operational claim. No extra endpoints, no providers, no deployment. Scope is the first route namespace, matching current gateway checks. Product grouping is initial and will be refined in the catalog UX stage.
+
+Next: split OpenAPI request/response schemas out of path-specific branches into the registry, add verified response examples and per-operation schemas, then method-aware playground and actionable errors. Static checks cover actual registered methods, unique IDs, catalog/OpenAPI parity and credits. The old frontend still requires the next phase.

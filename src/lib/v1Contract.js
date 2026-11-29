@@ -3,9 +3,7 @@ const settings = require('../settings.json')
 const commercial = require('./commercialPolicy')
 const { taskRoutes } = require('./jobInputs')
 
-const catalog = (settings.categories || []).flatMap(category => (category.items || []).map(item => ({
-  ...item, category: category.name, legacyPath: item.path.split('?')[0]
-})))
+const { catalog, describe, queryParameters, readCreditWeights } = require('./operationRegistry')
 const aliases = new Map(catalog.map(item => ['/v1' + item.legacyPath, item.legacyPath]))
 aliases.set('/v1/tools/qr', '/tools/txt2qr')
 for (const path of ['/download/spotify-direct', '/download/spotify-preview']) aliases.set('/v1' + path, path)
@@ -45,14 +43,15 @@ function openapiDocument(baseUrl = '', { commercialOnly = false, env = process.e
     'application/octet-stream': { schema: { type: 'string', format: 'binary' } }
   } }
   const paths = {}
+  const weights = readCreditWeights(env)
   const multipartPaths = new Set(['/tools/upload', '/tools/whatmusic'])
   for (const item of catalog) {
     if (commercialOnly && !commercial.approved(item.legacyPath, env)) continue
-    const parameters = [...new URL(item.path, 'https://example.invalid').searchParams.keys()].filter(key => !['apikey', 'api_key', 'apiKey'].includes(key))
     paths['/v1' + item.legacyPath] = { get: {
-      operationId: item.legacyPath.slice(1).replace(/[^a-zA-Z0-9]+/g, '_'),
+      operationId: item.operationId,
       tags: [item.category], summary: item.name, description: item.desc,
-      parameters: parameters.map(name => ({ name, in: 'query', required: !!item.params?.[name], schema: { type: 'string', maxLength: 8192 }, description: item.params?.[name] || name })),
+      parameters: queryParameters(item),
+      'x-melodia': describe(item, { env, weights }),
       responses: { 200: response, 400: response, 401: response, 403: response, 429: response, 502: response, 503: response }
     } }
     if (item.method === 'POST' && ['/tools/translate', '/tools/detect-language'].includes(item.legacyPath)) {
@@ -134,8 +133,10 @@ function openapiDocument(baseUrl = '', { commercialOnly = false, env = process.e
         : { 'application/json': { schema: { type: 'object' } } } }
       paths['/v1' + item.legacyPath] = { post: operation }
     }
+    const expected = item.method.toLowerCase()
+    if (!paths[item.versionedPath][expected]) throw new Error('Missing OpenAPI method: '+item.versionedPath+' '+item.method)
   }
-  if (paths['/v1/tools/txt2qr']) paths['/v1/tools/qr'] = { get: { ...paths['/v1/tools/txt2qr'].get, operationId: 'tools_qr' } }
+  if (paths['/v1/tools/txt2qr']) paths['/v1/tools/qr'] = { get: { ...paths['/v1/tools/txt2qr'].get, operationId: 'tools_qr', 'x-melodia': { ...paths['/v1/tools/txt2qr'].get['x-melodia'], operationId: 'tools_qr', versionedPath: '/v1/tools/qr' } } }
   const operation = (operationId, summary, extras = {}) => ({ operationId, summary, tags: ['Developer platform'], responses: { 200: response, 201: response, 202: response, 400: response, 401: response, 403: response, 404: response, 429: response, 503: response }, ...extras })
   const body = schema => ({ required: true, content: { 'application/json': { schema } } })
   const id = { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }

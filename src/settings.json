@@ -518,6 +518,7 @@
           "name": "Quote",
           "desc": "Crea una imagen con una frase",
           "path": "/imagecreator/quote",
+                    "method": "POST",
           "status": "ready"
         },
         {
@@ -1306,12 +1307,14 @@
           "name": "Subir archivo",
           "desc": "Sube archivos y devuelve un enlace",
           "path": "/tools/upload",
+                    "method": "POST",
           "status": "ready"
         },
         {
           "name": "Reconocer música",
           "desc": "Identifica canciones desde un audio",
           "path": "/tools/whatmusic",
+                    "method": "POST",
           "status": "ready"
         },
         {
