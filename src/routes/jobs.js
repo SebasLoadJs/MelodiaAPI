@@ -4,6 +4,7 @@ const { jobInput } = require('../lib/jobInputs')
 const { createUsageAccounting } = require('../lib/usageAccounting')
 const { buildSelfApiUrl } = require('../lib/apiUrlAuth')
 const { pipeline } = require('node:stream/promises')
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 module.exports = function registerJobs(app, { queue, storage, read = query, transaction = tx, usage = createUsageAccounting() }) {
   app.post('/v1/jobs', async (req, res) => {
@@ -31,7 +32,7 @@ module.exports = function registerJobs(app, { queue, storage, read = query, tran
     return res.status(202).json({ result: { id, kind: parsed.data.kind, state: 'queued' }, meta: { creditsUsed: 0, creditsReserved: req.usageReservation.credits } })
   })
   app.get('/v1/jobs/:id', async (req, res) => {
-    if (!/^[a-f0-9-]{36}$/.test(req.params.id)) return res.status(404).json({ status: false, error: 'Trabajo no encontrado' })
+    if (!UUID_PATTERN.test(req.params.id)) return res.status(404).json({ status: false, error: 'Trabajo no encontrado' })
     const job = (await read(`SELECT id,kind,state,result,file_id,error_code,api_key_id FROM api_jobs
       WHERE id=$1 AND user_id=$2 AND ($3::text IS NULL OR project_id=$3) AND expires_at>now()`, [req.params.id, req.apiAuth?.userId, req.apiAuth?.projectId])).rows[0]
     if (!job) return res.status(404).json({ status: false, error: 'Trabajo no encontrado' })
@@ -40,7 +41,7 @@ module.exports = function registerJobs(app, { queue, storage, read = query, tran
     return res.json({ result })
   })
   app.delete('/v1/jobs/:id', async (req, res) => {
-    if (!/^[a-f0-9-]{36}$/.test(req.params.id)) return res.status(404).json({ status: false, error: 'Trabajo no encontrado' })
+    if (!UUID_PATTERN.test(req.params.id)) return res.status(404).json({ status: false, error: 'Trabajo no encontrado' })
     const job = (await read(`UPDATE api_jobs SET state='canceled',completed_at=now() WHERE id=$1 AND user_id=$2
       AND ($3::text IS NULL OR project_id=$3) AND state IN ('queued','active') RETURNING reservation_id`,
     [req.params.id, req.apiAuth?.userId, req.apiAuth?.projectId])).rows[0]
@@ -50,7 +51,7 @@ module.exports = function registerJobs(app, { queue, storage, read = query, tran
     return res.json({ result: { canceled: true } })
   })
   app.get('/v1/files/:id', async (req, res) => {
-    if (!/^[a-f0-9-]{36}$/.test(req.params.id)) return res.status(404).json({ status: false, error: 'Archivo no encontrado' })
+    if (!UUID_PATTERN.test(req.params.id)) return res.status(404).json({ status: false, error: 'Archivo no encontrado' })
     const file = (await read(`SELECT f.object_key,f.mime_type,f.bytes FROM api_job_files f JOIN api_jobs j ON j.id=f.job_id
       WHERE f.id=$1 AND j.user_id=$2 AND f.expires_at>now() AND ($3::text IS NULL OR j.project_id=$3)`,
     [req.params.id, req.apiAuth?.userId, req.apiAuth?.projectId])).rows[0]

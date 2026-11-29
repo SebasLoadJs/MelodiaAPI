@@ -40,9 +40,9 @@ async function safeUrl(rawUrl) {
 
 function stripCrossOriginSecrets(headers, previousUrl, nextUrl) {
   if (!headers || previousUrl.origin === nextUrl.origin) return headers
-  const copy = { ...headers }
-  for (const key of Object.keys(copy)) {
-    if (['authorization', 'proxy-authorization', 'cookie'].includes(String(key).toLowerCase())) delete copy[key]
+  const copy = new rawFetch.Headers(headers)
+  for (const key of ['authorization', 'proxy-authorization', 'cookie', 'cookie2', 'host', 'x-api-key', 'x-auth-token']) {
+    copy.delete(key)
   }
   return copy
 }
@@ -118,9 +118,12 @@ async function safeFetch(url, options = {}) {
       requestOptions.headers = stripCrossOriginSecrets(requestOptions.headers, currentUrl, checkedUrl)
 
       const method = String(requestOptions.method || 'GET').toUpperCase()
-      if (response.status === 303 || ((response.status === 301 || response.status === 302) && method === 'POST')) {
+      if ((response.status === 303 && method !== 'HEAD') || ((response.status === 301 || response.status === 302) && method === 'POST')) {
         requestOptions.method = 'GET'
         delete requestOptions.body
+        const headers = new rawFetch.Headers(requestOptions.headers)
+        for (const key of ['content-length', 'content-type', 'content-encoding', 'transfer-encoding']) headers.delete(key)
+        requestOptions.headers = headers
       }
       if (response.body && typeof response.body.destroy === 'function') response.body.destroy()
       currentUrl = checkedUrl
