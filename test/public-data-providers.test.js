@@ -30,6 +30,7 @@ test('Frankfurter uses v2 reference rates and retains observation date',async()=
  assert.equal((await c.rates('USD',['PYG','EUR'],'2025-01-03')).items[0].rate,7000)
  const pair=createPublicData({env,http:{get:async()=>({data:{base:'USD',quote:'EUR',rate:0.9,date:'2025-01-03'}})}})
  assert.equal((await pair.convert('USD','EUR',100)).converted,90)
+ assert.equal((await pair.convert('USD','EUR',200)).converted,180)
  assert.throws(()=>date('2025-02-30'),{statusCode:400})
  assert.throws(()=>amount('1e100'),{statusCode:400})
  assert.equal(currency('pyg'),'PYG');assert.deepEqual(quotes('EUR,EUR,USD'),['EUR','USD'])
