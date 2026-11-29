@@ -24,7 +24,7 @@ export class MelodiaClient {
   async request(path, { query = {}, body, method = 'GET', signal, idempotencyKey } = {}) {
     if (!/^\/v1\//.test(path)) throw new TypeError('Expected a /v1/ API path')
     const url = new URL(path, this.baseUrl)
-    if (url.origin !== this.baseUrl.origin) throw new TypeError('Untrusted API origin')
+    if (url.origin !== this.baseUrl.origin || !url.pathname.startsWith('/v1/')) throw new TypeError('Untrusted API origin or path')
     for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== null) url.searchParams.set(key, String(value))
     const headers = { Accept: 'application/json, application/octet-stream, image/*, audio/*', Authorization: `Bearer ${this.#apiKey}` }
     const multipart = typeof FormData !== 'undefined' && body instanceof FormData
@@ -49,6 +49,28 @@ export class MelodiaClient {
   async get(path, query, options = {}) { return (await this.request(path, { ...options, query })).data }
   async post(path, body, options = {}) { return (await this.request(path, { ...options, method: 'POST', body })).data }
   async catalog(options = {}) { return this.get('/v1/api/catalog', {}, options) }
+  async searchTracks(q, options = {}) { return this.get('/v1/search/local-tracks', { q, limit: options.limit }, options) }
+  async searchArtists(q, options = {}) { return this.get('/v1/search/local-artists', { q, limit: options.limit }, options) }
+  async searchAlbums(q, options = {}) { return this.get('/v1/search/local-albums', { q, limit: options.limit }, options) }
+  async searchLocalAnime(q, options = {}) { return this.get('/v1/anime/local-search', { q, limit: options.limit }, options) }
+  async searchLocalManga(q, options = {}) { return this.get('/v1/anime/local-manga', { q, limit: options.limit }, options) }
+  async searchFilms(q, options = {}) { return this.get('/v1/search/local-films', { q, limit: options.limit }, options) }
+  async searchSeries(q, options = {}) { return this.get('/v1/search/local-series', { q, limit: options.limit }, options) }
+  async searchBooks(q, options = {}) { return this.get('/v1/search/local-books', { q, limit: options.limit }, options) }
+  async getLocalEntity(kind, id, options = {}) { return this.get('/v1/search/local-entity', { kind, id }, options) }
+  async searchCities(q, options = {}) { return this.get('/v1/search/local-cities', { q, limit: options.limit }, options) }
+  async getCity(id, options = {}) { return this.get('/v1/search/local-city', { id }, options) }
+  async searchCountries(q, options = {}) { return this.get('/v1/search/local-countries', { q, limit: options.limit }, options) }
+  async getCountry(id, options = {}) { return this.get('/v1/search/local-country', { id }, options) }
+  async searchOfflineAnime(q, options = {}) { return this.get('/v1/anime/offline-search', { q, limit: options.limit }, options) }
+  async getOfflineAnime(id, options = {}) { return this.get('/v1/anime/offline-detail', { id }, options) }
+  async searchWikidata(q, options = {}) { return this.get('/v1/search/wikidata', { q, limit: options.limit, lang: options.lang }, options) }
+  async getWikidata(id, options = {}) { return this.get('/v1/search/wikidata-entity', { id, lang: options.lang }, options) }
+  async searchScientificWorks(q, options = {}) { return this.get('/v1/search/scientific-works', { q, limit: options.limit }, options) }
+  async getDOI(id, options = {}) { return this.get('/v1/search/doi', { id }, options) }
+  async searchRadioStations(q, options = {}) { return this.get('/v1/search/radio-stations', { q, limit: options.limit }, options) }
+  async searchRadioCountry(country, options = {}) { return this.get('/v1/search/radio-country', { country, limit: options.limit }, options) }
+  async getRadioStation(id, options = {}) { return this.get('/v1/search/radio-station', { id }, options) }
   async createJob(kind, input, options = {}) { return (await this.request('/v1/jobs', { ...options, method: 'POST', body: { kind, input } })).data }
   async waitForJob(id, { signal, intervalMs = 1000, timeoutMs = 600_000 } = {}) {
     const deadline = AbortSignal.timeout(timeoutMs)
@@ -68,7 +90,7 @@ export class MelodiaClient {
   async download(signedUrl, { signal } = {}) {
     const url = new URL(signedUrl, this.baseUrl)
     if (url.origin !== this.baseUrl.origin || !url.searchParams.has('media_token')) throw new TypeError('Expected a signed MelodiaAPI file URL')
-    const response = await this.fetch(url, { signal })
+    const response = await this.fetch(url, { signal, redirect: 'error' })
     if (!response.ok) throw new MelodiaError('File download failed', { status: response.status })
     return response
   }
