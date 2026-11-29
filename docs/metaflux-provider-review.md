@@ -1,0 +1,7 @@
+# MetaFlux provider review and free open data adapters
+
+Reviewed MetaFlux docs/PROVIDERS.md and its 36-provider registry plus adapters for Wikidata, Crossref, Radio Browser, Gutendex, OpenLigaDB and Jolpica. No code copied. Keyless does not imply commercial reuse.
+
+Seven new routes use existing Axios and fixed official endpoints. Wikidata structured data CC0: https://www.wikidata.org/wiki/Wikidata:Licensing and https://www.wikidata.org/wiki/Wikidata:Data_access/en . Only selected factual fields, no Commons media. Crossref: https://www.crossref.org/documentation/retrieve-metadata/rest-api/ and https://www.crossref.org/documentation/retrieve-metadata/ . Exclude abstracts and fulltext. Radio Browser: https://www.radio-browser.info/ and https://api.radio-browser.info/ . Directory data public domain; no stream proxy, copyrighted logos or redistribution of broadcasts. These are free hosted sources, not guaranteed service-level agreements. Rate admission 1.5s per process, bounded cache, no redirects, timeout and cancellation. Set OPEN_DATA_ENABLED=1 and genuine contact, respect each service's quotas and etiquette; deploy shared rate limits before multi-instance use.
+
+OpenLigaDB ODbL and attribution obligations require separate review; Jolpica data licensing needs verification. Gutendex self-host and public-domain jurisdiction checks pending. No live provider calls were performed. No credentials or subscriptions purchased. No production deployment.

@@ -974,6 +974,55 @@
       "provider": "Cheerio + operator registry",
       "flag": "SCRAPER_ENABLED",
       "reason": "Exact source URL and documented rights required"
+    },
+    "/search/wikidata": {
+      "class": "open-data",
+      "provider": "Wikidata",
+      "license": "CC0",
+      "flag": "OPEN_DATA_ENABLED",
+      "reason": "No paid key required; restricted factual metadata and shared service etiquette"
+    },
+    "/search/wikidata-entity": {
+      "class": "open-data",
+      "provider": "Wikidata",
+      "license": "CC0",
+      "flag": "OPEN_DATA_ENABLED",
+      "reason": "No paid key required; restricted factual metadata and shared service etiquette"
+    },
+    "/search/scientific-works": {
+      "class": "open-data",
+      "provider": "Crossref",
+      "license": "Reusable bibliographic metadata only",
+      "flag": "OPEN_DATA_ENABLED",
+      "reason": "No paid key required; restricted factual metadata and shared service etiquette"
+    },
+    "/search/doi": {
+      "class": "open-data",
+      "provider": "Crossref",
+      "license": "Reusable bibliographic metadata only",
+      "flag": "OPEN_DATA_ENABLED",
+      "reason": "No paid key required; restricted factual metadata and shared service etiquette"
+    },
+    "/search/radio-stations": {
+      "class": "open-data",
+      "provider": "Radio Browser",
+      "license": "Public domain directory",
+      "flag": "OPEN_DATA_ENABLED",
+      "reason": "No paid key required; restricted factual metadata and shared service etiquette"
+    },
+    "/search/radio-country": {
+      "class": "open-data",
+      "provider": "Radio Browser",
+      "license": "Public domain directory",
+      "flag": "OPEN_DATA_ENABLED",
+      "reason": "No paid key required; restricted factual metadata and shared service etiquette"
+    },
+    "/search/radio-station": {
+      "class": "open-data",
+      "provider": "Radio Browser",
+      "license": "Public domain directory",
+      "flag": "OPEN_DATA_ENABLED",
+      "reason": "No paid key required; restricted factual metadata and shared service etiquette"
     }
   }
 }

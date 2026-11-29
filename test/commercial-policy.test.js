@@ -6,7 +6,7 @@ const {approved,canServe,visibleCategories,operatorBase}=require('../src/lib/com
 const {openapiDocument}=require('../src/lib/v1Contract')
 test('all registered routes have explicit commercial inventory and fail closed',()=>{
  const paths=settings.categories.flatMap(c=>c.items.map(i=>i.path.split('?')[0]))
- assert.equal(paths.length,185)
+ assert.equal(paths.length,192)
  for(const p of paths)assert.ok(manifest.routes[p],p)
  assert.equal(approved('/tools/uuid',{}),true)
  for(const p of ['/search/movie','/search/music-track','/download/spotify-direct','/v1/download/ytmp3','/tools/text-to-speech','/tools/unknown'])assert.equal(canServe(p,{}),false,p)

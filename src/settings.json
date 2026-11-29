@@ -1050,6 +1050,69 @@
           "path": "/search/crypto-markets?currency=&limit=",
           "status": "ready",
           "params": {}
+        },
+        {
+          "name": "Wikidata search",
+          "desc": "Busca entidades de conocimiento abierto",
+          "path": "/search/wikidata?q=&lang=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Consulta"
+          }
+        },
+        {
+          "name": "Wikidata entity",
+          "desc": "Ficha estructurada de entidad",
+          "path": "/search/wikidata-entity?id=&lang=",
+          "status": "ready",
+          "params": {
+            "id": "QID"
+          }
+        },
+        {
+          "name": "Scientific works",
+          "desc": "Busca publicaciones y referencias bibliográficas",
+          "path": "/search/scientific-works?q=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Consulta"
+          }
+        },
+        {
+          "name": "DOI details",
+          "desc": "Consulta información bibliográfica por DOI",
+          "path": "/search/doi?id=",
+          "status": "ready",
+          "params": {
+            "id": "DOI"
+          }
+        },
+        {
+          "name": "Radio search",
+          "desc": "Busca estaciones de radio",
+          "path": "/search/radio-stations?q=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Nombre"
+          }
+        },
+        {
+          "name": "Radio country",
+          "desc": "Estaciones por país",
+          "path": "/search/radio-country?country=&limit=",
+          "status": "ready",
+          "params": {
+            "country": "Código ISO"
+          }
+        },
+        {
+          "name": "Radio detail",
+          "desc": "Ficha de estación",
+          "path": "/search/radio-station?id=",
+          "status": "ready",
+          "params": {
+            "id": "UUID"
+          }
         }
       ]
     },
