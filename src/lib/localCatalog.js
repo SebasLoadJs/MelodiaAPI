@@ -17,7 +17,7 @@ function normalize(source,r){
   const title=string(source==='musicbrainz-artist'?r.name:r.title)
   if(!title)return []
   const credits=arr(r['artist-credit']).slice(0,20).map(x=>string(x.name??x.artist?.name,200)).filter(Boolean)
-  const data={id:r.id.toLowerCase(),kind:mbKinds[source],title,artists:credits,durationMs:Number.isSafeInteger(r.length)&&r.length>=0?r.length:null,firstReleaseDate:string(r['first-release-date'],20),isrcs:arr(r.isrcs).filter(x=>typeof x==='string'&&/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(x)).slice(0,20),source:'MusicBrainz',license:'CC0-1.0',url:'https://musicbrainz.org/'+source.slice(11)+'/'+r.id}
+  const data={id:r.id.toLowerCase(),kind:mbKinds[source],title,artists:credits,durationMs:Number.isSafeInteger(r.length)&&r.length>=0?r.length:null,firstReleaseDate:string(r['first-release-date'],20),isrcs:arr(r.isrcs).filter(x=>typeof x==='string'&&/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(x)).slice(0,20),source:'MusicBrainz',license:'CC0-1.0',url:'https://musicbrainz.org/'+source.slice('musicbrainz-'.length)+'/'+r.id}
   return [data]
  }
  if(source!=='wikidata'||typeof r.id!=='string'||!QID.test(r.id))return []
