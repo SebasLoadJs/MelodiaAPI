@@ -1,0 +1,84 @@
+name: Apply verified dependency candidate
+on:
+  push:
+    branches: [dev]
+    paths:
+      - '.github/workflows/apply-dependency-candidate.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only-melodia
+          POSTGRES_DB: melodia_audit
+        ports: ['5548:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d melodia_audit"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6388:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:ci-only-melodia@127.0.0.1:5548/melodia_audit
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: dependency-repair-candidate
+          run-id: '46210586803'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/dependency-candidate
+      - name: Verify candidate hashes and install
+        run: |
+          cd "$RUNNER_TEMP/dependency-candidate"
+          printf '%s\n' '741a2ac8473798f295aadb2d6e388b7259721887f88af4cf0ed42fd07ba0e4cb  package.json' 'd02852bdb620ffc6786ce90cd29f4e45ff4ee231310e99a369cbde5701840b53  package-lock.json' | sha256sum -c -
+          cp package.json package-lock.json "$GITHUB_WORKSPACE/"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run test:integration
+      - run: npm audit --audit-level=moderate
+  apply:
+    needs: verify
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: dependency-repair-candidate
+          run-id: '46210586803'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/dependency-candidate
+      - name: Commit exactly the tested manifests to dev
+        run: |
+          cd "$RUNNER_TEMP/dependency-candidate"
+          printf '%s\n' '741a2ac8473798f295aadb2d6e388b7259721887f88af4cf0ed42fd07ba0e4cb  package.json' 'd02852bdb620ffc6786ce90cd29f4e45ff4ee231310e99a369cbde5701840b53  package-lock.json' | sha256sum -c -
+          cp package.json package-lock.json "$GITHUB_WORKSPACE/"
+          cd "$GITHUB_WORKSPACE"
+          test "$(git ls-remote origin refs/heads/dev | cut -f1)" = "$GITHUB_SHA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- package.json package-lock.json
+          git diff --cached --quiet && exit 0
+          git commit -m "fix(deps): apply audited dependency updates"
+          git push origin HEAD:refs/heads/dev
