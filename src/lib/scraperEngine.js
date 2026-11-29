@@ -10,6 +10,7 @@ const MAX=65536
 const clean=(x,n=500)=>typeof x==='string'?x.replace(/\s+/gu,' ').trim().slice(0,n)||null:null
 function input(x){if(typeof x!=='string'||!x.trim()||Buffer.byteLength(x)>MAX)throw fail(400,'Documento inválido o demasiado grande');return x}
 function webUrl(x,base){
+ if(typeof x!=='string'||!x.trim())return null
  try{
   const u=new URL(x,base)
   if(!['http:','https:'].includes(u.protocol)||u.username||u.password||u.href.length>2048)return null
@@ -77,7 +78,6 @@ function source(id,env){
 function createScraper({env=process.env,http=axios,now=Date.now,lookupFactory=()=>global.createSafeLookup?.(),validate=async url=>{if(typeof global.assertSafeUrl!=='function')throw fail(503,'Protección de red no disponible');return global.assertSafeUrl(url)}}={}){
  const gate=paced(1500,now)
  const chain=createProviderChain({name:'approved-scraper',timeoutMs:8000,cacheTtlMs:120000,cacheMax:64})
- const agents=new Map()
  async function scrape(id,signal){
   if(env.SCRAPER_ENABLED!=='1')throw fail(503,'Scraper no habilitado')
   const s=source(id,env)

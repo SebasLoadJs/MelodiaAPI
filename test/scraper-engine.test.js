@@ -6,6 +6,8 @@ const {openapiDocument}=require('../src/lib/v1Contract')
 test('HTML parsers do not execute scripts, fetch resources or follow links',()=>{
  const body={baseUrl:'https://example.test/',html:'<title>Example</title><meta property="og:image" content="/a.png"><a href="/page">Page</a><a href="javascript:alert(1)">Bad</a><script>bad()</script><table><tr><th>Key</th><td>Value</td></tr></table>'}
  assert.equal(metadata(body).image,'https://example.test/a.png')
+ assert.equal(metadata(body).canonical,null)
+ assert.equal(metadata(body).feed,null)
  assert.deepEqual(links(body).items,[{url:'https://example.test/page',text:'Page'}])
  assert.deepEqual(tables(body).tables[0].rows,[['Key','Value']])
  assert.throws(()=>metadata({html:'x'.repeat(65537)}),{statusCode:400})
