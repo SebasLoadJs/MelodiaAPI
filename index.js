@@ -35,6 +35,7 @@ const stripeBilling = require('./src/lib/stripeBilling').createStripeBilling()
 const { authorizeMedia } = require('./src/lib/mediaAuthorization')
 const { contractMiddleware, openapiDocument } = require('./src/lib/v1Contract')
 const commercial = require('./src/lib/commercialPolicy')
+const { jobInput, taskRoutes } = require('./src/lib/jobInputs')
 const { createUsageAccounting, creditsFor } = require('./src/lib/usageAccounting')
 const usageAccounting = createUsageAccounting()
 const creditWeights = JSON.parse(process.env.API_CREDIT_WEIGHTS || '{}')
@@ -1933,6 +1934,11 @@ app.use(async (req, res, next) => {
     }
 
     if (!commercial.canServe(req.path)) return commercial.blockedResponse(res)
+    if (req.method === 'POST' && /^\/v1\/jobs\/?$/.test(req.path)) {
+        const parsed = jobInput.safeParse(req.body)
+        if (!parsed.success) return res.status(400).json({ status: false, code: 400, error: 'Trabajo o parametros invalidos' })
+        if (!commercial.approved(taskRoutes[parsed.data.kind])) return commercial.blockedResponse(res)
+    }
 
     // No actor (optional mode) => allow without billing.
     if (!actorUid) return next()

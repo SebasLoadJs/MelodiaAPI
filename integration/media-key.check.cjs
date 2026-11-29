@@ -31,6 +31,8 @@ test('signed media follows key rotation, project binding and current scopes thro
   let originalHandler
   let downloadRoute
   let rawCalls = 0
+  const commercial = require('../src/lib/commercialPolicy')
+  const originalCanServe = commercial.canServe
   t.after(async () => {
     try {
       if (app) await Promise.allSettled([...app.locals.pendingUsage])
@@ -41,6 +43,7 @@ test('signed media follows key rotation, project binding and current scopes thro
       if (db) await db.closePool()
     } finally {
       if (downloadRoute) downloadRoute.stack[0].handle = originalHandler
+      commercial.canServe = originalCanServe
       for (const [name, value] of savedEnv) {
         if (value === undefined) delete process.env[name]
         else process.env[name] = value
@@ -104,6 +107,21 @@ test('signed media follows key rotation, project binding and current scopes thro
   }
   let oldUrl
   let rotatedUrl
+
+  // Real policy denies both regular and correctly signed access to the held route.
+  await t.test('held media is blocked before billing or provider execution', async () => {
+    const query = { url: 'https://www.youtube.com/watch?v=example123', raw: '1' }
+    const keyRecord = await apiKeys.findActiveKey(key.secret)
+    const token = getMediaSigner().sign({ path: '/download/ytmp3', query, userId: 'alice', apiKeyId: key.id, mediaVersion: keyRecord.mediaVersion })
+    assert.equal((await get(mediaPath, key.secret)).status, 503)
+    assert.equal((await get('/download/ytmp3?' + new URLSearchParams({ ...query, media_token: token }))).status, 503)
+    assert.equal(rawCalls, 0)
+    assert.deepEqual(await count(), { count: 0, reserved: 0 })
+  })
+
+  // The remaining tests exercise real auth and credits against a synthetic
+  // provider. Override only this in-memory test module, never runtime config.
+  commercial.canServe = path => path === '/download/ytmp3' || originalCanServe(path)
 
   await t.test('a fresh signed URL works without headers and preserves the bound project without charging again', async () => {
     oldUrl = await issue(key.secret)

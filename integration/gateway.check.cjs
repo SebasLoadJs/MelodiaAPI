@@ -125,6 +125,21 @@ test('HTTP gateway enforces credits, scopes, project isolation and revoked signe
     assert.deepEqual(await totals(), { count: 0, reserved: 0 })
   })
 
+  await t.test('held routes and jobs do not invoke providers or reserve credits', async () => {
+    const movie = await get('/v1/search/movie?id=1')
+    assert.equal(movie.status, 503)
+    assert.equal(movie.body.meta.creditsUsed, 0)
+    const response = await fetch(base + '/v1/jobs', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + accountKey.secret, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: 'youtube-audio', input: { url: 'https://youtu.be/abcdefghijk' } })
+    })
+    assert.equal(response.status, 503)
+    assert.equal((await response.json()).meta.creditsUsed, 0)
+    await Promise.allSettled([...app.locals.pendingUsage])
+    assert.equal(providerCalls, 0)
+    assert.deepEqual(await totals(), { count: 0, reserved: 0 })
+  })
+
   await t.test('successful UUID request charges one credit and reports it in the v1 contract', async () => {
     const response = await get('/v1/tools/uuid')
     assert.equal(response.status, 200)
