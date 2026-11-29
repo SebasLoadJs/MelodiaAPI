@@ -294,7 +294,8 @@ const notice=(message)=>{document.getElementById(document.getElementById('apiRes
       if(!button)return;
       const item=settings.categories.flatMap(c=>c.items).find(i=>i.path===button.dataset.apiPath);
       if(!item?.contract)return;
-      const previousFocus=button;modalEl.addEventListener('close',()=>previousFocus.focus(),{once:true});
+      // Native dialog restores the focused trigger when closed.
+      button.focus();
       const byId=id=>document.getElementById(id);
       const refs={label:byId('apiResponseModalLabel'),desc:byId('apiResponseModalDesc'),content:byId('apiResponseContent'),container:byId('responseContainer'),endpoint:byId('apiEndpoint'),spinner:byId('apiResponseLoading'),queryInputContainer:byId('apiQueryInputContainer'),submitBtn:byId('submitQueryBtn'),cancelBtn:byId('cancelApiBtn'),headers:byId('apiHeadersContent'),tabs:Array.from(document.querySelectorAll('#apiPlayTabs .play-tab')),panes:Array.from(document.querySelectorAll('.playground-pane'))};
       refs.tabs.forEach((btn,i)=>{

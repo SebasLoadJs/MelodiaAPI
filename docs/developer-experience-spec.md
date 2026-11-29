@@ -2,6 +2,7 @@
 Date: 2026-11-29. Research and implementation requirements; not a claim that proposed features exist.
 
 ## Product decision
+**Scope correction:** See [bot-first-roadmap.md](bot-first-roadmap.md) for the current, superseding product priorities. Enterprise API platforms are references for error handling, not product direction. Bot commands, entertainment discovery, authorized media, stickers and creative tools lead the roadmap. Generic enterprise functionality and additional billing UX are not expansion priorities.
 MelodiaAPI sells a unified, reliable API for bot and app developers. Prioritize independently operable, lightweight APIs, open datasets and reviewed scrapers; no paid API resale as core dependency. No Ollama or other heavyweight inference on the primary VPS. A new endpoint is not a product until discoverable, documented, tested, commercially eligible, and measurable.
 
 ## Evidence and references
