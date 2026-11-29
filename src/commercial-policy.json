@@ -1023,6 +1023,69 @@
       "license": "Public domain directory",
       "flag": "OPEN_DATA_ENABLED",
       "reason": "No paid key required; restricted factual metadata and shared service etiquette"
+    },
+    "/search/local-tracks": {
+      "class": "local-data",
+      "provider": "MusicBrainz / Wikidata core CC0",
+      "license": "CC0-1.0",
+      "flag": "LOCAL_CATALOG_ENABLED",
+      "reason": "Offline index of operator imported selected core data"
+    },
+    "/search/local-artists": {
+      "class": "local-data",
+      "provider": "MusicBrainz / Wikidata core CC0",
+      "license": "CC0-1.0",
+      "flag": "LOCAL_CATALOG_ENABLED",
+      "reason": "Offline index of operator imported selected core data"
+    },
+    "/search/local-albums": {
+      "class": "local-data",
+      "provider": "MusicBrainz / Wikidata core CC0",
+      "license": "CC0-1.0",
+      "flag": "LOCAL_CATALOG_ENABLED",
+      "reason": "Offline index of operator imported selected core data"
+    },
+    "/anime/local-search": {
+      "class": "local-data",
+      "provider": "MusicBrainz / Wikidata core CC0",
+      "license": "CC0-1.0",
+      "flag": "LOCAL_CATALOG_ENABLED",
+      "reason": "Offline index of operator imported selected core data"
+    },
+    "/anime/local-manga": {
+      "class": "local-data",
+      "provider": "MusicBrainz / Wikidata core CC0",
+      "license": "CC0-1.0",
+      "flag": "LOCAL_CATALOG_ENABLED",
+      "reason": "Offline index of operator imported selected core data"
+    },
+    "/search/local-films": {
+      "class": "local-data",
+      "provider": "MusicBrainz / Wikidata core CC0",
+      "license": "CC0-1.0",
+      "flag": "LOCAL_CATALOG_ENABLED",
+      "reason": "Offline index of operator imported selected core data"
+    },
+    "/search/local-series": {
+      "class": "local-data",
+      "provider": "MusicBrainz / Wikidata core CC0",
+      "license": "CC0-1.0",
+      "flag": "LOCAL_CATALOG_ENABLED",
+      "reason": "Offline index of operator imported selected core data"
+    },
+    "/search/local-books": {
+      "class": "local-data",
+      "provider": "MusicBrainz / Wikidata core CC0",
+      "license": "CC0-1.0",
+      "flag": "LOCAL_CATALOG_ENABLED",
+      "reason": "Offline index of operator imported selected core data"
+    },
+    "/search/local-entity": {
+      "class": "local-data",
+      "provider": "MusicBrainz / Wikidata core CC0",
+      "license": "CC0-1.0",
+      "flag": "LOCAL_CATALOG_ENABLED",
+      "reason": "Offline index of operator imported selected core data"
     }
   }
 }

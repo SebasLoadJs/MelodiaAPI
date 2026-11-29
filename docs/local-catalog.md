@@ -1,0 +1,11 @@
+# Offline music and entertainment catalog
+
+Nine routes use Node's built-in SQLite and FTS5, not a remote API. Supports MusicBrainz official decompressed JSON-lines recording, artist and release-group dumps and Wikidata official decompressed JSON dump (one entity per line inside array). Import only core fields from MusicBrainz; exclude ratings, tags, cover art, lyrics and audio. Wikidata imports selected direct P31 instances of anime, manga, film, TV series and book, not a comprehensive subclass traversal. Labels and selected aliases only; no images or descriptions. Source data is CC0: https://musicbrainz.org/doc/About/Data_License and https://www.wikidata.org/wiki/Wikidata:Database_download .
+
+Download and verify official dump checksums offline first: https://metabrainz.org/datasets/postgres-dumps and https://dumps.wikimedia.org/wikidatawiki/entities/ . Decompress with appropriate archive tools, then:
+
+```sh
+node scripts/import-local-catalog.js /data/catalog.sqlite musicbrainz-recording=/data/recording musicbrainz-artist=/data/artist musicbrainz-release-group=/data/release-group wikidata=/data/wikidata.json
+```
+
+Input files must come from trusted reviewed official sources. Full dumps can be enormous; start with a reviewed subset, use a dedicated import machine with disk and memory limits, then mount the published SQLite file read-only in API containers. The importer streams lines, builds a new index and atomically replaces the destination only after a complete successful import. No import happens during HTTP requests. Set LOCAL_CATALOG_ENABLED=1 and LOCAL_CATALOG_DB=/data/catalog.sqlite. Node 22.12+ SQLite is experimental on some releases; CI uses Node 24. FTS query tokens are parameterized. Queries are synchronous, so benchmark a realistic index and move reads to a dedicated worker if necessary. No real dumps downloaded, no full dataset imported, no production changes. Tests use synthetic fixtures and real SQLite.

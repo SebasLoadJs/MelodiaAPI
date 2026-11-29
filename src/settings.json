@@ -252,6 +252,24 @@
           "params": {
             "id": "ID AniList"
           }
+        },
+        {
+          "name": "Local anime",
+          "desc": "Busca anime en Wikidata local",
+          "path": "/anime/local-search?q=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Título"
+          }
+        },
+        {
+          "name": "Local manga",
+          "desc": "Busca manga en Wikidata local",
+          "path": "/anime/local-manga?q=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Título"
+          }
         }
       ]
     },
@@ -1112,6 +1130,70 @@
           "status": "ready",
           "params": {
             "id": "UUID"
+          }
+        },
+        {
+          "name": "Local tracks",
+          "desc": "Busca grabaciones en MusicBrainz local",
+          "path": "/search/local-tracks?q=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Título o artista"
+          }
+        },
+        {
+          "name": "Local artists",
+          "desc": "Busca artistas en MusicBrainz local",
+          "path": "/search/local-artists?q=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Nombre"
+          }
+        },
+        {
+          "name": "Local albums",
+          "desc": "Busca álbumes en MusicBrainz local",
+          "path": "/search/local-albums?q=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Título"
+          }
+        },
+        {
+          "name": "Local films",
+          "desc": "Busca películas en Wikidata local",
+          "path": "/search/local-films?q=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Título"
+          }
+        },
+        {
+          "name": "Local series",
+          "desc": "Busca series en Wikidata local",
+          "path": "/search/local-series?q=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Título"
+          }
+        },
+        {
+          "name": "Local books",
+          "desc": "Busca libros en Wikidata local",
+          "path": "/search/local-books?q=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Título"
+          }
+        },
+        {
+          "name": "Local entity",
+          "desc": "Ficha local por tipo e ID",
+          "path": "/search/local-entity?kind=&id=",
+          "status": "ready",
+          "params": {
+            "kind": "track, artist, album, anime, manga, film, series o book",
+            "id": "MBID o QID"
           }
         }
       ]
