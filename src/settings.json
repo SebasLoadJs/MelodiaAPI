@@ -216,6 +216,42 @@
           "path": "/anime/top?limit=",
           "status": "ready",
           "params": {}
+        },
+        {
+          "name": "AniList anime search",
+          "desc": "Busca anime por título",
+          "path": "/anime/anilist-search?q=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Título"
+          }
+        },
+        {
+          "name": "AniList anime detail",
+          "desc": "Ficha de anime por ID",
+          "path": "/anime/anilist-detail?id=",
+          "status": "ready",
+          "params": {
+            "id": "ID AniList"
+          }
+        },
+        {
+          "name": "AniList manga search",
+          "desc": "Busca manga por título",
+          "path": "/anime/anilist-manga?q=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Título"
+          }
+        },
+        {
+          "name": "AniList manga detail",
+          "desc": "Ficha de manga por ID",
+          "path": "/anime/anilist-manga-detail?id=",
+          "status": "ready",
+          "params": {
+            "id": "ID AniList"
+          }
         }
       ]
     },
@@ -938,6 +974,58 @@
           "params": {
             "id": "ID playlist"
           }
+        },
+        {
+          "name": "Pokémon species",
+          "desc": "Datos de especie Pokémon",
+          "path": "/search/pokemon-species?id=",
+          "status": "ready",
+          "params": {
+            "id": "Nombre o ID"
+          }
+        },
+        {
+          "name": "Pokémon ability",
+          "desc": "Datos de habilidad",
+          "path": "/search/pokemon-ability?id=",
+          "status": "ready",
+          "params": {
+            "id": "Nombre o ID"
+          }
+        },
+        {
+          "name": "Pokémon move",
+          "desc": "Información de movimiento",
+          "path": "/search/pokemon-move?id=",
+          "status": "ready",
+          "params": {
+            "id": "Nombre o ID"
+          }
+        },
+        {
+          "name": "Pokémon type",
+          "desc": "Relaciones de daño por tipo",
+          "path": "/search/pokemon-type?id=",
+          "status": "ready",
+          "params": {
+            "id": "Nombre o ID"
+          }
+        },
+        {
+          "name": "Crypto prices",
+          "desc": "Precios de hasta diez criptomonedas",
+          "path": "/search/crypto-prices?ids=&currency=",
+          "status": "ready",
+          "params": {
+            "ids": "IDs CoinGecko separados por coma"
+          }
+        },
+        {
+          "name": "Crypto markets",
+          "desc": "Mercado de criptomonedas por capitalización",
+          "path": "/search/crypto-markets?currency=&limit=",
+          "status": "ready",
+          "params": {}
         }
       ]
     },
@@ -1262,6 +1350,27 @@
           "status": "ready",
           "params": {},
           "method": "POST"
+        },
+        {
+          "name": "Exchange rates",
+          "desc": "Tipos de cambio de referencia actuales o históricos",
+          "path": "/tools/exchange-rates?base=&quotes=&date=",
+          "status": "ready",
+          "params": {
+            "base": "Moneda base",
+            "quotes": "Monedas separadas por coma"
+          }
+        },
+        {
+          "name": "Currency convert",
+          "desc": "Conversión por tipo de cambio de referencia",
+          "path": "/tools/currency-convert?base=&quote=&amount=",
+          "status": "ready",
+          "params": {
+            "base": "Moneda base",
+            "quote": "Moneda destino",
+            "amount": "Importe"
+          }
         }
       ]
     },
