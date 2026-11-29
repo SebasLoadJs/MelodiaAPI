@@ -749,6 +749,96 @@
           "status": "ready",
           "params": {},
           "method": "POST"
+        },
+        {
+          "name": "Movies",
+          "desc": "Busca películas en TMDB",
+          "path": "/search/movies?q=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Título"
+          }
+        },
+        {
+          "name": "Movie details",
+          "desc": "Ficha de película por ID TMDB",
+          "path": "/search/movie?id=",
+          "status": "ready",
+          "params": {
+            "id": "ID TMDB"
+          }
+        },
+        {
+          "name": "TV shows",
+          "desc": "Busca series en TVmaze",
+          "path": "/search/tv-shows?q=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Título"
+          }
+        },
+        {
+          "name": "TV show details",
+          "desc": "Ficha de serie",
+          "path": "/search/tv-show?id=",
+          "status": "ready",
+          "params": {
+            "id": "ID TVmaze"
+          }
+        },
+        {
+          "name": "TV episodes",
+          "desc": "Lista episodios",
+          "path": "/search/tv-episodes?id=&limit=",
+          "status": "ready",
+          "params": {
+            "id": "ID TVmaze"
+          }
+        },
+        {
+          "name": "Games",
+          "desc": "Busca videojuegos en RAWG",
+          "path": "/search/games?q=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Título"
+          }
+        },
+        {
+          "name": "Game details",
+          "desc": "Ficha de videojuego",
+          "path": "/search/game?id=",
+          "status": "ready",
+          "params": {
+            "id": "ID RAWG"
+          }
+        },
+        {
+          "name": "Books",
+          "desc": "Busca libros en Open Library",
+          "path": "/search/books?q=&limit=",
+          "status": "ready",
+          "params": {
+            "q": "Título"
+          }
+        },
+        {
+          "name": "Book work",
+          "desc": "Ficha de obra",
+          "path": "/search/book?id=",
+          "status": "ready",
+          "params": {
+            "id": "ID Open Library (OL...W)"
+          }
+        },
+        {
+          "name": "Book ISBN",
+          "desc": "Busca una edición por ISBN",
+          "path": "/search/book-isbn?isbn=",
+          "status": "ready",
+          "params": {
+            "isbn": "ISBN-10 o ISBN-13"
+          }
         }
       ]
     },
