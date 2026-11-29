@@ -4,9 +4,9 @@
   let checkoutIntent = null
   let pendingCheckout = null
   async function api(url, options = {}) {
-    const response = await fetch(url, { credentials: 'same-origin', ...options })
+    const response = await fetch(url, { credentials: 'same-origin', redirect:'error', ...options })
     const data = await response.json()
-    if (!response.ok || data.success === false || data.status === false) throw new Error(data.error?.message || data.error || 'No se pudo completar la solicitud')
+    if (!response.ok || data.success === false || data.status === false) throw new Error([data.error?.message || data.error || 'No se pudo completar la solicitud',data.error?.hint,data.meta?.requestId?'Request ID: '+data.meta.requestId:null].filter(Boolean).join(' · '))
     return data.data ?? data.result
   }
   function text(tag, value) { const node = document.createElement(tag); node.textContent = value; return node }
@@ -19,6 +19,10 @@
       el('plan').textContent = billing.plan?.name || 'Free'
       el('credits').textContent = Number(billing.usage?.count || 0).toLocaleString()
       el('limit').textContent = billing.plan?.monthlyRequestLimit == null ? 'Sin límite' : Number(billing.plan.monthlyRequestLimit).toLocaleString()
+      const previousProject=el('history-project').value
+      el('history-project').replaceChildren(new Option('Todos mis proyectos',''))
+      for(const p of projects)el('history-project').append(new Option(p.name,p.id))
+      if(projects.some(p=>p.id===previousProject))el('history-project').value=previousProject
       el('projects').replaceChildren()
       el('key-project').replaceChildren(new Option('Cuenta completa', ''))
       for (const project of projects) {
@@ -52,7 +56,8 @@
   })
   el('key-form').addEventListener('submit', event => {
     event.preventDefault(); run(event.submitter, async () => {
-      const body = { label: el('key-label').value, scopes: [el('key-scope').value] }
+      const body = { label: el('key-label').value, scopes: Array.from(el('key-scope').selectedOptions,o=>o.value) }
+      if(body.scopes.includes('*'))body.scopes=['*']
       if (el('key-project').value) body.projectId = el('key-project').value
       const key = await api('/v1/keys', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       el('secret').value = key.secret; el('new-secret').hidden = false; el('secret').focus(); notice('Clave creada. Guárdala antes de ocultarla.'); await load()
@@ -60,7 +65,37 @@
   })
   el('copy-secret').addEventListener('click', () => run(el('copy-secret'), async () => { await navigator.clipboard.writeText(el('secret').value); notice('Clave copiada.') }))
   el('hide-secret').addEventListener('click', () => { el('secret').value = ''; el('new-secret').hidden = true; notice('Clave ocultada. Si no la guardaste, revócala y crea otra.'); el('key-label').focus() })
-  el('refresh').addEventListener('click', () => run(el('refresh'), load))
+  let historySequence=0
+  async function loadHistory(){
+    const seq=++historySequence
+    const body=el('history'),msg=el('history-notice')
+    body.setAttribute('aria-busy','true')
+    msg.textContent='Consultando historial…'
+    const query=new URLSearchParams({limit:'25'})
+    if(el('history-project').value)query.set('projectId',el('history-project').value)
+    try{
+      const result=await api('/v1/usage/requests?'+query)
+      if(seq!==historySequence)return
+      body.replaceChildren()
+      const states={charged:'Completada',released:'Liberada',reserved:'Reservada'}
+      for(const item of result.items||[]){
+        const row=document.createElement('tr')
+        const credits=item.creditsReserved?item.creditsReserved+' reservados':String(item.creditsUsed)
+        for(const value of [new Date(item.createdAt).toLocaleString(),(item.method?item.method+' ':'')+item.endpoint,states[item.state]||item.state,item.status??'—',item.durationMs==null?'—':item.durationMs+' ms',credits])row.append(text('td',String(value)))
+        const requestCell=document.createElement('td')
+        if(item.requestId){const code=text('code',item.requestId);requestCell.append(code,action('Copiar',async()=>{await navigator.clipboard.writeText(item.requestId);msg.textContent='Request ID copiado.'}))}
+        else requestCell.textContent='—'
+        row.append(requestCell);body.append(row)
+      }
+      if(!result.items?.length){const row=document.createElement('tr'),cell=text('td','No hay reservas en este período.');cell.colSpan=7;row.append(cell);body.append(row)}
+      msg.textContent=(result.items?.length||0)+' registros'
+    }catch(error){
+      if(seq===historySequence){body.replaceChildren();const row=document.createElement('tr'),cell=text('td','Historial no disponible.');cell.colSpan=7;row.append(cell);body.append(row);msg.textContent=error.message}
+    }finally{if(seq===historySequence)body.setAttribute('aria-busy','false')}
+  }
+  el('history-project').addEventListener('change',loadHistory)
+  el('refresh-history').addEventListener('click',()=>run(el('refresh-history'),loadHistory))
+  el('refresh').addEventListener('click', () => run(el('refresh'), async()=>{await load();await loadHistory()}))
   el('paid-plan').addEventListener('change', () => { checkoutIntent = null })
   el('checkout').addEventListener('click', () => run(el('checkout'), async () => {
     if (pendingCheckout) { location.assign(pendingCheckout); return }
@@ -88,5 +123,5 @@
       el('billing-portal').disabled = !config.enabled || !config.hasSubscription
     } catch { el('billing-state').textContent = 'No se pudo consultar la facturación. Actualiza la página para reintentar.' }
   }
-  load(); loadPayments()
+  load().then(loadHistory); loadPayments()
 })()

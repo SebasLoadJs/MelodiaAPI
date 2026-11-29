@@ -150,6 +150,29 @@ test('HTTP gateway enforces credits, scopes, project isolation and revoked signe
     assert.deepEqual(await totals(), { count: 1, reserved: 0 })
   })
 
+  await t.test('request history is free, correlated, scoped and contains no credential or payload', async()=>{
+    const response=await get('/v1/usage/requests')
+    assert.equal(response.status,200)
+    assert.equal(response.body.meta.creditsUsed,0)
+    const item=response.body.data.items[0]
+    assert.match(item.requestId,/^[a-f0-9-]{36}$/i)
+    assert.equal(item.endpoint,'/tools/uuid')
+    assert.equal(item.method,'GET')
+    assert.equal(item.creditsUsed,1)
+    assert.equal(item.state,'charged')
+    assert.equal(item.apiKeyId,undefined)
+    assert.equal(item.body,undefined)
+    const stored=(await fixture.pool.query('SELECT request_id FROM api_usage_reservations WHERE user_id=$1',['alice'])).rows[0]
+    assert.equal(item.requestId,stored.request_id)
+    assert.equal((await get('/v1/usage/requests',bobKey)).body.data.items.length,0)
+    assert.equal((await get('/v1/usage/requests',projectKey)).body.data.items.length,0)
+    assert.equal((await get('/v1/usage/requests?projectId='+bobProject)).status,404)
+    assert.equal((await get('/v1/usage/requests?projectId='+bobProject,projectKey)).status,404)
+    assert.equal((await get('/v1/usage/requests',toolKey)).status,403)
+    assert.equal((await get('/v1/usage/requests?limit=51')).status,400)
+    assert.deepEqual(await totals(),{count:1,reserved:0})
+  })
+
   await t.test('a second UUID request returns 429 and never increments counters', async () => {
     const response = await get('/v1/tools/uuid')
     assert.equal(response.status, 429)

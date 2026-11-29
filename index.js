@@ -1992,6 +1992,7 @@ app.use(async (req, res, next) => {
         const reservation = await usageAccounting.reserve({
             userId: actorUid, apiKeyId: apiKey?.id || null, projectId: apiKey?.projectId || null,
             endpoint: req.path, credits: creditsFor(req.path, creditWeights),
+            requestId: req.v1RequestId || null, method: ['GET','POST','PUT','PATCH','DELETE','HEAD'].includes(req.method) ? req.method : null,
             limit: !authDisabled && !isStaff ? limit : null
         })
         req.usageReservation = reservation

@@ -13,14 +13,14 @@ function shouldCharge({ statusCode, completed }) {
 }
 
 function createUsageAccounting({ transaction = tx, read = query } = {}) {
-  async function reserve({ userId, apiKeyId = null, projectId = null, endpoint, credits = 1, limit = null, id = crypto.randomUUID() }) {
+  async function reserve({ userId, apiKeyId = null, projectId = null, endpoint, credits = 1, limit = null, id = crypto.randomUUID(), requestId = null, method = null }) {
     creditsFor(endpoint, { [endpoint]: credits })
     const monthStart = monthStartDate()
     return transaction(async client => {
       const inserted = await client.query(`INSERT INTO api_usage_reservations
-        (id,user_id,api_key_id,project_id,month_start,endpoint,credits)
-        VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(id) DO NOTHING RETURNING id`,
-      [id, userId, apiKeyId, projectId, monthStart, endpoint, credits])
+        (id,user_id,api_key_id,project_id,month_start,endpoint,credits,request_id,http_method)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(id) DO NOTHING RETURNING id`,
+      [id, userId, apiKeyId, projectId, monthStart, endpoint, credits, requestId, method])
       if (!inserted.rowCount) {
         const existing = (await client.query('SELECT * FROM api_usage_reservations WHERE id=$1', [id])).rows[0]
         if (existing.user_id !== userId || existing.endpoint !== endpoint || existing.credits !== credits || existing.api_key_id !== apiKeyId || existing.project_id !== projectId) throw new Error('Reservation identity mismatch')
@@ -77,7 +77,20 @@ function createUsageAccounting({ transaction = tx, read = query } = {}) {
     [userId, monthStartDate(), projectId])
     return result.rows
   }
-  return { reserve, settle, releaseExpired, summary }
+  async function recent(userId, projectId = null, limit = 25) {
+    if (!userId || !Number.isInteger(limit) || limit < 1 || limit > 50) throw new Error('Invalid request history query')
+    const result = await read(`SELECT request_id AS "requestId", http_method AS method, endpoint,
+      project_id AS "projectId", state, status_code AS status, duration_ms AS "durationMs",
+      CASE WHEN state='charged' THEN credits ELSE 0 END AS "creditsUsed",
+      CASE WHEN state='reserved' THEN credits ELSE 0 END AS "creditsReserved",
+      created_at AS "createdAt", settled_at AS "settledAt"
+      FROM api_usage_reservations WHERE user_id=$1
+      AND created_at >= now() - interval '30 days'
+      AND ($2::text IS NULL OR project_id=$2)
+      ORDER BY created_at DESC,id DESC LIMIT $3`, [userId, projectId, limit])
+    return result.rows
+  }
+  return { reserve, settle, releaseExpired, summary, recent }
 }
 
 module.exports = { createUsageAccounting, creditsFor, shouldCharge }

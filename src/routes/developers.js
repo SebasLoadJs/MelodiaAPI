@@ -32,6 +32,23 @@ module.exports = function registerDevelopers(app, { projects = createProjects(),
     if (projectId && !(await projects.list(uid)).some(project => project.id === projectId)) return res.status(404).json({ status: false, error: 'Proyecto no encontrado' })
     return res.json({ result: { monthStart: billing.monthStartDate(), plan: await billing.getEffectivePlan(uid), operations: await usage.summary(uid, projectId) } })
   })
+  app.get('/v1/usage/requests', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store')
+    const uid = req.apiAuth?.userId
+    if (!uid) return res.status(401).json({ status:false,errorCode:'API_KEY_REQUIRED',error:'Autenticacion requerida' })
+    const parsed = z.object({projectId:z.string().uuid().optional(),limit:z.string().regex(/^(?:[1-9]|[1-4][0-9]|50)$/).transform(Number).optional()}).strict().safeParse(req.query)
+    if (!parsed.success) return res.status(400).json({status:false,errorCode:'INVALID_PARAMETER',error:'Filtros invalidos'})
+    const bound = req.apiAuth.projectId || null
+    if (bound && parsed.data.projectId && parsed.data.projectId !== bound) return res.status(404).json({status:false,error:'Proyecto no encontrado'})
+    const projectId = bound || parsed.data.projectId || null
+    try {
+      if (projectId && !(await projects.list(uid)).some(project => project.id === projectId)) return res.status(404).json({status:false,error:'Proyecto no encontrado'})
+      const items = await usage.recent(uid, projectId, parsed.data.limit || 25)
+      return res.json({result:{coverage:'admitted-reservations',windowDays:30,items}})
+    } catch {
+      return res.status(503).json({status:false,error:'Historial no disponible'})
+    }
+  })
   app.get('/v1/keys', async (req, res) => {
     if (req.apiAuth?.via !== 'session' || req.webSession?.role === 'developer') return res.status(403).json({ status: false, error: 'Requiere una cuenta con permiso de gestionar claves' })
     return res.json({ result: await apiKeys.listKeys(req.apiAuth.userId) })
