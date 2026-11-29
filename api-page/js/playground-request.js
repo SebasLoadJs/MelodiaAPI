@@ -13,7 +13,16 @@
    if(p.in!=='query'||secret(p.name))continue
    const value=String(values[p.name]??'').trim()
    if(!value&&p.required)throw new Error('Completa el parámetro '+p.name)
-   if(value)url.searchParams.set(p.name,value)
+   if(value){
+    const schema=p.schema||{}
+    if(schema.enum&&!schema.enum.some(v=>String(v)===value))throw new Error('Valor no permitido: '+p.name)
+    if(schema.type==='integer'||schema.type==='number'){
+     const n=Number(value)
+     if(!Number.isFinite(n)||(schema.type==='integer'&&!Number.isInteger(n))||(schema.minimum!==undefined&&n<schema.minimum)||(schema.maximum!==undefined&&n>schema.maximum))throw new Error('Valor fuera de rango: '+p.name)
+    }
+    if(schema.maxLength!==undefined&&value.length>schema.maxLength)throw new Error('Valor demasiado largo: '+p.name)
+    url.searchParams.set(p.name,value)
+   }
   }
   const headers={Accept:'application/json, application/octet-stream, image/*, audio/*, application/pdf'}
   let body

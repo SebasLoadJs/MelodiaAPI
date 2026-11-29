@@ -9,6 +9,7 @@ const definitions={
  RESOURCE_NOT_FOUND:[404,'Verifica la ruta y el identificador solicitado.',false],
  METHOD_NOT_ALLOWED:[405,'Consulta el método HTTP documentado.',false],
  PAYLOAD_TOO_LARGE:[413,'Reduce el tamaño del archivo o del cuerpo.',false],
+ URI_TOO_LONG:[414,'Reduce la longitud de los parámetros de consulta.',false],
  UNSUPPORTED_MEDIA_TYPE:[415,'Usa el formato de entrada documentado.',false],
  UNPROCESSABLE_INPUT:[422,'Comprueba el contenido del archivo o los parámetros.',false],
  CREDIT_LIMIT_REACHED:[429,'Consulta tu consumo y el límite de tu plan.',false],
@@ -19,7 +20,7 @@ const definitions={
  SERVICE_UNAVAILABLE:[503,'Consulta el estado del servicio antes de reintentar.',true],
  PROCESSING_TIMEOUT:[504,'Reduce la carga de entrada o vuelve a intentarlo más tarde.',true]
 }
-const defaults={400:'INVALID_PARAMETER',401:'UNAUTHORIZED',403:'INSUFFICIENT_SCOPE',404:'RESOURCE_NOT_FOUND',405:'METHOD_NOT_ALLOWED',413:'PAYLOAD_TOO_LARGE',415:'UNSUPPORTED_MEDIA_TYPE',422:'UNPROCESSABLE_INPUT',429:'RATE_LIMIT_EXCEEDED',500:'INTERNAL_ERROR',502:'PROVIDER_UNAVAILABLE',503:'SERVICE_UNAVAILABLE',504:'PROCESSING_TIMEOUT'}
+const defaults={400:'INVALID_PARAMETER',401:'UNAUTHORIZED',403:'INSUFFICIENT_SCOPE',404:'RESOURCE_NOT_FOUND',405:'METHOD_NOT_ALLOWED',413:'PAYLOAD_TOO_LARGE',414:'URI_TOO_LONG',415:'UNSUPPORTED_MEDIA_TYPE',422:'UNPROCESSABLE_INPUT',429:'RATE_LIMIT_EXCEEDED',500:'INTERNAL_ERROR',502:'PROVIDER_UNAVAILABLE',503:'SERVICE_UNAVAILABLE',504:'PROCESSING_TIMEOUT'}
 function normalizeError(status,data={},retryAfter){
  const raw=typeof data?.error==='string'?data.error:data?.error?.message
  const explicit=data?.errorCode

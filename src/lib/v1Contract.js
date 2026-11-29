@@ -1,6 +1,7 @@
 const crypto = require('node:crypto')
 const { normalizeError } = require('./apiErrors')
 const { enrich } = require('./responseContracts')
+const { enrichNative } = require('./nativeContracts')
 const settings = require('../settings.json')
 const commercial = require('./commercialPolicy')
 const { taskRoutes } = require('./jobInputs')
@@ -41,6 +42,7 @@ function openapiDocument(baseUrl = '', { commercialOnly = false, env = process.e
     'application/json': { schema: { $ref: '#/components/schemas/Response' } },
     'application/octet-stream': { schema: { type: 'string', format: 'binary' } }
   } }
+  const errorResponse = {description:'API error',content:{'application/json':{schema:{$ref:'#/components/schemas/ErrorResponse'}}}}
   const paths = {}
   const weights = readCreditWeights(env)
   const multipartPaths = new Set(['/tools/upload', '/tools/whatmusic'])
@@ -51,7 +53,7 @@ function openapiDocument(baseUrl = '', { commercialOnly = false, env = process.e
       tags: [item.category], summary: item.name, description: item.desc,
       parameters: queryParameters(item),
       'x-melodia': describe(item, { env, weights }),
-      responses: { 200: response, 400: response, 401: response, 403: response, 429: response, 502: response, 503: response }
+      responses: { 200: response, ...Object.fromEntries([400,401,403,404,405,413,414,415,422,429,500,502,503,504].map(status=>[status,errorResponse])) }
     } }
     if (item.method === 'POST' && ['/tools/translate', '/tools/detect-language'].includes(item.legacyPath)) {
       const operation = paths['/v1' + item.legacyPath].get
@@ -137,6 +139,7 @@ function openapiDocument(baseUrl = '', { commercialOnly = false, env = process.e
     const op = paths[item.versionedPath][expected]
     op['x-melodia'].schemaStatus='generic'
     enrich(op,item.legacyPath)
+    enrichNative(op,item.legacyPath)
     if (op['x-melodia'].credits===0) op.security=[]
   }
   if (paths['/v1/tools/txt2qr']) paths['/v1/tools/qr'] = { get: { ...paths['/v1/tools/txt2qr'].get, operationId: 'tools_qr', 'x-melodia': { ...paths['/v1/tools/txt2qr'].get['x-melodia'], operationId: 'tools_qr', versionedPath: '/v1/tools/qr' } } }
@@ -168,6 +171,7 @@ function openapiDocument(baseUrl = '', { commercialOnly = false, env = process.e
   return { openapi: '3.1.0', info: { title: 'MelodiaAPI', version: '1.0.0', description: 'APIs para bots. Créditos solo por respuestas completadas con éxito. Los archivos usan enlaces temporales firmados.' },
     servers: baseUrl ? [{ url: baseUrl }] : [{ url: '/' }], security: [{ bearerAuth: [] }], paths,
     components: { securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer' }, signedMedia: { type: 'apiKey', in: 'query', name: 'media_token', description: 'Enlace temporal para este archivo' } }, schemas: {
+      ErrorResponse:{type:'object',required:['success','error','meta'],properties:{success:{const:false},error:{type:'object',required:['code','reason','message','hint','retryable'],properties:{code:{type:'string'},reason:{type:'string'},message:{type:'string'},hint:{type:'string'},retryable:{type:'boolean'},param:{type:'string'},retryAfterSeconds:{type:'integer',minimum:0}}},meta:{$ref:'#/components/schemas/ResponseMeta'}}},
       ResponseMeta: {type:'object', required:['requestId','creditsUsed'],properties:{requestId:{type:'string'},creditsUsed:{type:'integer',minimum:0}}},
       Response: { type: 'object', required: ['success', 'meta'], properties: {
         success: { type: 'boolean' }, data: {}, error: { type: 'object', properties: { code: { type: 'string' }, reason: { type:'string' }, message: { type: 'string' }, hint: {type:'string'}, retryable:{type:'boolean'}, param:{type:'string'}, retryAfterSeconds:{type:'integer',minimum:0} } },

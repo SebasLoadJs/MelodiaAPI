@@ -763,7 +763,20 @@
         group.append(label,input);refs.queryInputContainer.appendChild(group);
       }
       (item.contract.parameters||[]).filter(p=>p.in==='query'&&!isApiKeyParam(p.name)&&p.name!=='media_token').forEach((p,i)=>{
-        const input=document.createElement('input');input.id='play-query-'+i;input.className='form-control';input.required=!!p.required;input.autocomplete='off';input.maxLength=Math.min(p.schema?.maxLength||8192,8192);input.placeholder=String(p.example??p.schema?.default??'');if(p.example!==undefined)input.value=String(p.example);
+        const schema=p.schema||{};
+        const input=document.createElement(Array.isArray(schema.enum)?'select':'input');
+        input.id='play-query-'+i;input.className=input.tagName==='SELECT'?'form-select':'form-control';input.required=!!p.required;input.autocomplete='off';
+        if(input.tagName==='SELECT'){
+          input.append(new Option(p.required?'Seleccionar':'Predeterminado',''));
+          for(const value of schema.enum)input.append(new Option(String(value),String(value)));
+        }else if(schema.type==='integer'||schema.type==='number'){
+          input.type='number';input.step=schema.type==='integer'?'1':'any';
+          if(schema.minimum!==undefined)input.min=String(schema.minimum);
+          if(schema.maximum!==undefined)input.max=String(schema.maximum);
+        }else input.maxLength=Math.min(schema.maxLength||8192,8192);
+        input.placeholder=String(p.example??schema.default??'');
+        if(p.example!==undefined)input.value=String(p.example);
+        if(p.description)input.title=String(p.description);
         field(p.name+(p.required?' *':' (opcional)'),input);fields.set(p.name,input);
       });
       let editor=null,file=null;
