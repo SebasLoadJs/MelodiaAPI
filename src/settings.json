@@ -428,6 +428,14 @@
           "params": {
             "url": "¡Ingrese una URL válida!"
           }
+        },
+        {
+          "name": "Media resolve",
+          "desc": "Resuelve enlaces multimedia autorizados mediante Cobalt",
+          "path": "/download/media-resolve",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
         }
       ]
     },
@@ -733,6 +741,14 @@
           "params": {
             "isrc": "ISRC"
           }
+        },
+        {
+          "name": "Music fingerprint lookup",
+          "desc": "Identifica candidatos por huella y duración",
+          "path": "/search/music-identify",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
         }
       ]
     },
@@ -1038,6 +1054,22 @@
           "name": "Audio fingerprint",
           "desc": "Calcula huella acústica Chromaprint",
           "path": "/tools/audio-fingerprint",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
+        },
+        {
+          "name": "PDF compression",
+          "desc": "Comprime PDF mediante Stirling",
+          "path": "/tools/pdf-compress?level=",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
+        },
+        {
+          "name": "PDF text",
+          "desc": "Extrae texto de PDF",
+          "path": "/tools/pdf-text",
           "status": "ready",
           "params": {},
           "method": "POST"

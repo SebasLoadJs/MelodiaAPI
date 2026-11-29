@@ -92,6 +92,14 @@ function openapiDocument(baseUrl = '') {
       if (mimes.length) operation.responses[200] = { description: 'Processed image', content: Object.fromEntries(mimes.map(mime => [mime, { schema: { type: 'string', format: 'binary' } }])) }
       paths['/v1' + item.legacyPath] = { post: operation }
     }
+    if (['/tools/pdf-compress','/tools/pdf-text','/search/music-identify','/download/media-resolve'].includes(item.legacyPath)) {
+      const operation = paths['/v1' + item.legacyPath].get
+      const pdf = item.legacyPath.startsWith('/tools/')
+      const identify = item.legacyPath === '/search/music-identify'
+      operation.requestBody = { required: true, content: pdf ? { 'multipart/form-data': { schema: { type: 'object', required: ['file'], properties: { file: { type: 'string', format: 'binary' } } } } } : { 'application/json': { schema: { type: 'object', required: identify ? ['fingerprint','duration'] : ['url'], properties: identify ? { fingerprint: { type:'string', maxLength:60000 }, duration: { type:'integer', minimum:5, maximum:86400 } } : { url: { type:'string', format:'uri', maxLength:2048 }, mode: { enum:['auto','audio','mute'] } } } } } }
+      if (item.legacyPath === '/tools/pdf-compress') operation.responses[200] = { description:'Compressed PDF',content:{'application/pdf':{schema:{type:'string',format:'binary'}}} }
+      paths['/v1' + item.legacyPath] = { post: operation }
+    }
     if (multipartPaths.has(item.legacyPath) || item.legacyPath === '/imagecreator/quote') {
       const operation = paths['/v1' + item.legacyPath].get
       operation.parameters = []
