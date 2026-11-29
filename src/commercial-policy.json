@@ -913,6 +913,41 @@
       "provider": "Tesseract + Sharp",
       "flag": "LOCAL_OCR_ENABLED",
       "reason": "Local processing; explicit isolated deployment required"
+    },
+    "/imagecreator/text-card": {
+      "class": "native",
+      "provider": "Sharp",
+      "flag": "LOCAL_GRAPHICS_ENABLED",
+      "reason": "Local computation; no upstream transaction"
+    },
+    "/imagecreator/gradient": {
+      "class": "native",
+      "provider": "Sharp",
+      "flag": "LOCAL_GRAPHICS_ENABLED",
+      "reason": "Local computation; no upstream transaction"
+    },
+    "/imagecreator/color-palette": {
+      "class": "native",
+      "provider": "Sharp",
+      "flag": "LOCAL_GRAPHICS_ENABLED",
+      "reason": "Local computation; no upstream transaction"
+    },
+    "/tools/tts-local": {
+      "class": "native",
+      "provider": "eSpeak NG",
+      "flag": "LOCAL_TTS_ENABLED",
+      "reason": "Local computation; no upstream transaction"
+    },
+    "/tools/tts-voices": {
+      "class": "native",
+      "provider": "eSpeak NG",
+      "flag": "LOCAL_TTS_ENABLED",
+      "reason": "Local computation; no upstream transaction"
+    },
+    "/tools/color-contrast": {
+      "class": "local",
+      "provider": "Local computation",
+      "reason": "Local computation; no upstream transaction"
     }
   }
 }

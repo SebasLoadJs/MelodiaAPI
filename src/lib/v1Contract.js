@@ -108,6 +108,59 @@ function openapiDocument(baseUrl = '', { commercialOnly = false, env = process.e
       operation.requestBody = { required: true, content: { 'multipart/form-data': { schema: { type: 'object', required: ['file'], properties: { file: { type: 'string', format: 'binary' } } } } } }
       paths['/v1' + item.legacyPath] = { post: operation }
     }
+    if (['/imagecreator/text-card','/imagecreator/gradient','/imagecreator/color-palette','/tools/tts-local'].includes(item.legacyPath)) {
+      const operation = paths['/v1' + item.legacyPath].get
+      const type = item.legacyPath.split('/').at(-1)
+      const c = { type:'string', pattern:'^#?[0-9A-Fa-f]{6}
+      const operation = paths['/v1' + item.legacyPath].get
+      operation.parameters = []
+      operation.requestBody = { required: true, content: multipartPaths.has(item.legacyPath)
+        ? { 'multipart/form-data': { schema: { type: 'object', required: ['file'], properties: { file: { type: 'string', format: 'binary' } } } } }
+        : { 'application/json': { schema: { type: 'object' } } } }
+      paths['/v1' + item.legacyPath] = { post: operation }
+    }
+  }
+  if (paths['/v1/tools/txt2qr']) paths['/v1/tools/qr'] = { get: { ...paths['/v1/tools/txt2qr'].get, operationId: 'tools_qr' } }
+  const operation = (operationId, summary, extras = {}) => ({ operationId, summary, tags: ['Developer platform'], responses: { 200: response, 201: response, 202: response, 400: response, 401: response, 403: response, 404: response, 429: response, 503: response }, ...extras })
+  const body = schema => ({ required: true, content: { 'application/json': { schema } } })
+  const id = { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }
+  paths['/v1/projects'] = {
+    get: operation('projects_list', 'Lista hasta 100 proyectos propios'),
+    post: operation('projects_create', 'Crea proyecto', { requestBody: body({ type: 'object', required: ['name'], additionalProperties: false, properties: { name: { type: 'string', minLength: 1, maxLength: 80 } } }) })
+  }
+  paths['/v1/projects/{id}'] = { delete: operation('projects_archive', 'Archiva proyecto y revoca claves; requiere sesión', { parameters: [id] }) }
+  paths['/v1/keys'] = {
+    get: operation('keys_list', 'Lista claves; requiere sesión'),
+    post: operation('keys_create', 'Crea clave y entrega secret una sola vez; requiere sesión', { requestBody: body({ type: 'object', additionalProperties: false, properties: { label: { type: 'string', maxLength: 60 }, projectId: { type: 'string', format: 'uuid' }, scopes: { type: 'array', minItems: 1, maxItems: 20, items: { type: 'string' } } } }) })
+  }
+  paths['/v1/keys/{id}'] = { delete: operation('keys_revoke', 'Revoca clave; requiere sesión', { parameters: [{ ...id, schema: { type: 'string' } }] }) }
+  paths['/v1/usage'] = { get: operation('usage_summary', 'Consumo y resultados del mes UTC; no cobra créditos', { parameters: [{ name: 'projectId', in: 'query', required: false, schema: { type: 'string', format: 'uuid' } }] }) }
+  const urlInput = { type: 'object', required: ['url'], additionalProperties: false, properties: { url: { type: 'string', format: 'uri', maxLength: 2048 } } }
+  const textInput = { type: 'object', required: ['text'], additionalProperties: false, properties: { text: { type: 'string', minLength: 1, maxLength: 500 }, lang: { type: 'string', pattern: '^[a-z]{2}(-[A-Z]{2})?$' } } }
+  const jobSchemas = ['ocr', 'screenshot', 'youtube-audio', 'tts'].filter(kind => !commercialOnly || commercial.approved(taskRoutes[kind], env)).map(kind => ({ type: 'object', required: ['kind', 'input'], additionalProperties: false, properties: { kind: { const: kind }, input: kind === 'tts' ? textInput : urlInput } }))
+  if (jobSchemas.length) paths['/v1/jobs'] = { post: operation('jobs_create', 'Reserva créditos y programa trabajo; necesita workers', { requestBody: body({ oneOf: jobSchemas }) }) }
+  paths['/v1/jobs/{id}'] = { get: operation('jobs_get', 'Estado y resultado propio', { parameters: [id] }), delete: operation('jobs_cancel', 'Cancela y libera créditos', { parameters: [id] }) }
+  paths['/v1/files/{id}'] = { get: operation('files_download', 'Archivo privado temporal', { parameters: [id], security: [{ bearerAuth: [] }, { signedMedia: [] }] }) }
+  return { openapi: '3.1.0', info: { title: 'MelodiaAPI', version: '1.0.0', description: 'APIs para bots. Créditos solo por respuestas completadas con éxito. Los archivos usan enlaces temporales firmados.' },
+    servers: baseUrl ? [{ url: baseUrl }] : [{ url: '/' }], security: [{ bearerAuth: [] }], paths,
+    components: { securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer' }, signedMedia: { type: 'apiKey', in: 'query', name: 'media_token', description: 'Enlace temporal para este archivo' } }, schemas: {
+      Response: { type: 'object', required: ['success', 'meta'], properties: {
+        success: { type: 'boolean' }, data: {}, error: { type: 'object', properties: { code: { type: 'string' }, message: { type: 'string' } } },
+        meta: { type: 'object', required: ['requestId', 'creditsUsed'], properties: { requestId: { type: 'string' }, creditsUsed: { type: 'integer', minimum: 0 } } }
+      } }
+    } }
+  }
+}
+
+module.exports = { aliases, catalog, contractMiddleware, openapiDocument }
+ }
+      const dimensions = { width:{type:'integer',minimum:64,maximum:1600}, height:{type:'integer',minimum:64,maximum:1600} }
+      const properties = type === 'tts-local' ? {text:{type:'string',maxLength:300},voice:{enum:['es','en-us','pt-br']},speed:{type:'integer',minimum:100,maximum:220},pitch:{type:'integer',minimum:0,maximum:99}} : type === 'text-card' ? {...dimensions,text:{type:'string',maxLength:160},background:c,foreground:c} : type === 'gradient' ? {...dimensions,from:c,to:c,direction:{enum:['horizontal','vertical','diagonal']}} : {...dimensions,colors:{type:'array',minItems:1,maxItems:8,items:c}}
+      const required = type === 'text-card' || type === 'tts-local' ? ['text'] : type === 'color-palette' ? ['colors'] : []
+      operation.requestBody = {required:true,content:{'application/json':{schema:{type:'object',properties,required}}}}
+      operation.responses[200] = {description:'Local generated file',content:{[type==='tts-local'?'audio/wav':'image/png']:{schema:{type:'string',format:'binary'}}}}
+      paths['/v1'+item.legacyPath] = {post:operation}
+    }
     if (multipartPaths.has(item.legacyPath) || item.legacyPath === '/imagecreator/quote') {
       const operation = paths['/v1' + item.legacyPath].get
       operation.parameters = []

@@ -507,6 +507,30 @@
           "params": {
             "text": "Introducir texto"
           }
+        },
+        {
+          "name": "Text card",
+          "desc": "Tarjeta de texto PNG local",
+          "path": "/imagecreator/text-card",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
+        },
+        {
+          "name": "Gradient",
+          "desc": "Fondo degradado PNG local",
+          "path": "/imagecreator/gradient",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
+        },
+        {
+          "name": "Color palette",
+          "desc": "Muestras de colores PNG",
+          "path": "/imagecreator/color-palette",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
         }
       ]
     },
@@ -1395,6 +1419,31 @@
           "status": "ready",
           "params": {},
           "method": "POST"
+        },
+        {
+          "name": "Local speech",
+          "desc": "Texto a voz básica WAV",
+          "path": "/tools/tts-local",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
+        },
+        {
+          "name": "Local voices",
+          "desc": "Voces locales disponibles",
+          "path": "/tools/tts-voices",
+          "status": "ready",
+          "params": {}
+        },
+        {
+          "name": "Color contrast",
+          "desc": "Contraste WCAG entre colores",
+          "path": "/tools/color-contrast?foreground=&background=",
+          "status": "ready",
+          "params": {
+            "foreground": "Color hexadecimal",
+            "background": "Color hexadecimal"
+          }
         }
       ]
     },
