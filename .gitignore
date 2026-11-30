@@ -10,3 +10,11 @@ api-nohup.log
 src/banner-melodia.jpg
 src/banner-oguri.svg
 .vscode/settings.json
+
+# Local agent & execution plan files (not project code)
+.agents/
+AGENTS.md
+GEMINI.md
+MELODIAAPI_PLAN_CLI.md
+tasks/melodia-execution.md
+tasks/skills-bootstrap.md
