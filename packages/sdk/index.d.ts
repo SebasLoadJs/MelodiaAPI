@@ -136,6 +136,14 @@ export class MelodiaClient {
   sticker(file:Blob, options?:FileOptions & {fit?:'contain'|'cover'}): Promise<ArrayBuffer>;
   animatedBrat(text:string, options?:RequestOptions): Promise<ArrayBuffer>;
   animatedSticker(file:Blob, options?:FileOptions & {fit?:'contain'|'cover'}): Promise<ArrayBuffer>;
+  searchYouTube(q: string, options?: RequestOptions): Promise<Array<Record<string, unknown>>>;
+  searchAnime(query: string, options?: RequestOptions): Promise<Array<Record<string, unknown>>>;
+  searchManga(q: string, options?: RequestOptions): Promise<Array<Record<string, unknown>>>;
+  animeReaction(type: string, options?: RequestOptions): Promise<Array<{ id: string; title: string; mp4: string | null; gif: string }>>;
+  animeWaifu(options?: RequestOptions): Promise<{ image: string }>;
+  searchGifs(q: string, options?: RequestOptions): Promise<Array<{ id: string; title: string; mp4: string | null; gif: string }>>;
+  searchBooru(q: string, options?: RequestOptions & { adult?: boolean }): Promise<Array<{ id: string; url: string; type: 'image' | 'gif' | 'video' }>>;
+  searchPokemon(q: string, options?: RequestOptions): Promise<Record<string, unknown>>;
   createJob(kind: 'ocr' | 'screenshot' | 'tts' | 'youtube-audio', input: Record<string, string>, options?: RequestOptions): Promise<Job>;
   waitForJob(id: string, options?: { signal?: AbortSignal; intervalMs?: number; timeoutMs?: number }): Promise<Job>;
   download(signedUrl: string, options?: { signal?: AbortSignal }): Promise<Response>;

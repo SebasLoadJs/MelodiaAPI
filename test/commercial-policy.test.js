@@ -28,9 +28,11 @@ test('native and self-hosted routes require specific configuration',()=>{
 })
 test('public catalog and OpenAPI only advertise eligible routes',()=>{
  const visible=visibleCategories(settings.categories,{})
- assert.equal(visible.flatMap(c=>c.items).length,18)
+ assert.equal(visible.flatMap(c=>c.items).length,26)
  const spec=openapiDocument('',{commercialOnly:true,env:{}})
  assert.ok(spec.paths['/v1/tools/uuid'])
+ assert.ok(spec.paths['/v1/search/youtube'])
+ assert.ok(spec.paths['/v1/anime/reaction'])
  assert.equal(spec.paths['/v1/search/movie'],undefined)
  assert.equal(spec.paths['/v1/jobs'],undefined)
  assert.ok(spec.paths['/v1/jobs/{id}'])

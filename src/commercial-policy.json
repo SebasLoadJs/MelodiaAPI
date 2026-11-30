@@ -65,24 +65,24 @@
       "reason": "Provider, content rights, commercial terms or security not verified"
     },
     "/anime/animedao/search": {
-      "class": "hold",
-      "provider": "Anime legacy provider",
-      "reason": "Provider, content rights, commercial terms or security not verified"
+      "class": "local",
+      "provider": "AniList + Jikan",
+      "reason": "Free no-key anime search"
     },
     "/anime/reaction": {
-      "class": "hold",
-      "provider": "Anime legacy provider",
-      "reason": "Provider, content rights, commercial terms or security not verified"
+      "class": "local",
+      "provider": "PurrBot + nekos.best + OtakuGIFs + GifSnap",
+      "reason": "Free no-key anime reaction GIFs"
     },
     "/anime/manga": {
-      "class": "hold",
-      "provider": "Anime legacy provider",
-      "reason": "Provider, content rights, commercial terms or security not verified"
+      "class": "local",
+      "provider": "AniList + Jikan",
+      "reason": "Free no-key manga search"
     },
     "/anime/waifu": {
-      "class": "hold",
-      "provider": "Anime legacy provider",
-      "reason": "Provider, content rights, commercial terms or security not verified"
+      "class": "local",
+      "provider": "Safebooru",
+      "reason": "Free no-key SFW anime images"
     },
     "/anime/couple": {
       "class": "hold",
@@ -347,9 +347,9 @@
       "reason": "Provider, content rights, commercial terms or security not verified"
     },
     "/search/youtube": {
-      "class": "hold",
-      "provider": "Search legacy provider",
-      "reason": "Provider, content rights, commercial terms or security not verified"
+      "class": "local",
+      "provider": "yt-search + Invidious",
+      "reason": "Free no-key YouTube metadata search"
     },
     "/search/gimage": {
       "class": "hold",
@@ -417,19 +417,19 @@
       "reason": "Provider, content rights, commercial terms or security not verified"
     },
     "/search/pokemon": {
-      "class": "hold",
+      "class": "local",
       "provider": "PokéAPI",
-      "reason": "Data and franchise IP review pending"
+      "reason": "Free no-key Pokémon lookup"
     },
     "/search/tenor": {
-      "class": "hold",
-      "provider": "Search legacy provider",
-      "reason": "Provider, content rights, commercial terms or security not verified"
+      "class": "local",
+      "provider": "GifSnap",
+      "reason": "Free no-key GIF search"
     },
     "/search/booru": {
-      "class": "hold",
-      "provider": "Search legacy provider",
-      "reason": "Provider, content rights, commercial terms or security not verified"
+      "class": "local",
+      "provider": "Safebooru + Danbooru",
+      "reason": "Free no-key image search"
     },
     "/search/music-recordings": {
       "class": "hold",

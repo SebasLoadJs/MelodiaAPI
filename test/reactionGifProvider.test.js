@@ -14,9 +14,29 @@ test('uses an exact action collection for slap', async () => {
 })
 
 test('falls back to GIF search for actions without a dedicated collection', async () => {
-  const http = { get: async (_url, config) => ({ data: { data: [{ id: '1', title: config.params.q, url: 'https://cdn.test/run.gif' }] } }) }
-  const result = await searchReactionGifs('run', { http })
-  assert.equal(result[0].title, 'anime run')
+  const http = { get: async (_url, config) => ({ data: { data: [{ id: '1', title: config?.params?.q || 'anime custom', url: 'https://cdn.test/custom.gif' }] } }) }
+  const result = await searchReactionGifs('custompose', { http })
+  assert.equal(result[0].title, 'anime custompose')
+})
+
+test('uses nekos.best and otakugifs when purrbot lacks or fails an action', async () => {
+  const nekosHttp = {
+    get: async (url) => {
+      if (url.includes('nekos.best')) return { data: { results: [{ anime_name: 'Frieren', url: 'https://nekos.best/api/v2/wave/1.gif' }] } }
+      throw new Error('unexpected')
+    }
+  }
+  const nekosRes = await searchReactionGifs('wave', { http: nekosHttp })
+  assert.deepEqual(nekosRes, [{ id: 'nekos-wave-0', title: 'Frieren', mp4: null, gif: 'https://nekos.best/api/v2/wave/1.gif' }])
+
+  const otakuHttp = {
+    get: async (url) => {
+      if (url.includes('otakugifs.xyz')) return { data: { url: 'https://cdn.otakugifs.xyz/gifs/run.gif' } }
+      throw new Error('down')
+    }
+  }
+  const otakuRes = await searchReactionGifs('run', { http: otakuHttp })
+  assert.deepEqual(otakuRes, [{ id: 'otakugifs-run', title: 'run', mp4: null, gif: 'https://cdn.otakugifs.xyz/gifs/run.gif' }])
 })
 
 test('removes WebP files from reaction results', async () => {

@@ -128,6 +128,14 @@ export class MelodiaClient {
   async sticker(file, options = {}) { return this.#file('/v1/imagecreator/sticker',file,options,{fit:options.fit}) }
   async animatedBrat(text, options = {}) { return this.get('/v1/imagecreator/brat-animated', {text}, options) }
   async animatedSticker(file, options = {}) { return this.#file('/v1/imagecreator/sticker-animated',file,options,{fit:options.fit}) }
+  async searchYouTube(q, options = {}) { return this.get('/v1/search/youtube', { q }, options) }
+  async searchAnime(query, options = {}) { return this.get('/v1/anime/animedao/search', { query }, options) }
+  async searchManga(q, options = {}) { return this.get('/v1/anime/manga', { q }, options) }
+  async animeReaction(type, options = {}) { return this.get('/v1/anime/reaction', { type }, options) }
+  async animeWaifu(options = {}) { return this.get('/v1/anime/waifu', {}, options) }
+  async searchGifs(q, options = {}) { return this.get('/v1/search/tenor', { q }, options) }
+  async searchBooru(q, options = {}) { return this.get('/v1/search/booru', { q, adult: options.adult ? '1' : undefined }, options) }
+  async searchPokemon(q, options = {}) { return this.get('/v1/search/pokemon', { q }, options) }
   async createJob(kind, input, options = {}) { return (await this.request('/v1/jobs', { ...options, method: 'POST', body: { kind, input } })).data }
   async waitForJob(id, { signal, intervalMs = 1000, timeoutMs = 600_000 } = {}) {
     const deadline = AbortSignal.timeout(timeoutMs)

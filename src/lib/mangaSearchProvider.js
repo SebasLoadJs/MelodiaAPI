@@ -35,15 +35,15 @@ function normalizeAniList(item) {
 
 async function searchManga(query, options = {}) {
   const http = options.http || axios
-  const providers = [{ name: 'jikan', run: async ({ signal }) => {
+  const providers = [{ name: 'anilist', run: async ({ signal }) => {
+    const response = await http.post('https://graphql.anilist.co', {
+      query: 'query ($search: String!) { Page(page: 1, perPage: 10) { media(search: $search, type: MANGA, isAdult: false) { title { romaji english native } siteUrl coverImage { extraLarge large } status format description averageScore chapters volumes staff { edges { role node { name { full } } } } } } }',
+      variables: { search: String(query || '') }
+    }, { timeout: 12_000, signal, headers: { Accept: 'application/json', 'Content-Type': 'application/json' } })
+    return (response.data?.data?.Page?.media || []).map(normalizeAniList)
+  } }, { name: 'jikan', run: async ({ signal }) => {
     const response = await http.get('https://api.jikan.moe/v4/manga', { timeout: 12_000, signal, params: { q: query, limit: 10, sfw: true } })
     return (response.data?.data || []).map(normalizeJikan)
-  } }, { name: 'anilist', run: async ({ signal }) => {
-    const response = await http.post('https://graphql.anilist.co', {
-    query: 'query ($search: String!) { Page(page: 1, perPage: 10) { media(search: $search, type: MANGA, isAdult: false) { title { romaji english native } siteUrl coverImage { extraLarge large } status format description averageScore chapters volumes staff { edges { role node { name { full } } } } } } }',
-    variables: { search: String(query || '') }
-  }, { timeout: 12_000, signal, headers: { Accept: 'application/json', 'Content-Type': 'application/json' } })
-    return (response.data?.data?.Page?.media || []).map(normalizeAniList)
   } }]
   const result = await mangaChain.run(providers, { cacheKey: String(query).trim().toLowerCase(), cache: !options.http, signal: options.signal })
   if (result.value) return result.value
