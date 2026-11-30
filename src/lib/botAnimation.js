@@ -44,8 +44,17 @@ async function animatedSticker(buffer,query={},signal){
   // Very short delays are normalized to 100 ms to avoid flicker and decoder-specific defaults.
   const delay=Array.from({length:count},(_,i)=>Math.max(100,m.delay?.[i]||100))
   if(delay.reduce((a,b)=>a+b,0)>MAX_DURATION)throw fail(413,'Máximo seis segundos por ciclo')
+  // Decode the composed animation once. Selecting individual pages can repeat
+  // the first frame with some animated WebP/GIF decoder paths.
+  check(signal)
+  const {data,info}=await sharp(buffer,{pages:-1,limitInputPixels:MAX_PIXELS,failOn:'warning'})
+   .timeout({seconds:6}).toColourspace('srgb').ensureAlpha().raw().toBuffer({resolveWithObject:true})
+  const stride=m.width*h*4
+  if(info.width!==m.width||info.height!==h*count||info.channels!==4||data.length!==stride*count)throw fail(422,'Fotogramas inválidos')
   const frames=[]
-  for(let i=0;i<count;i++)frames.push(await frame(buffer,{page:i,pages:1},fit,signal))
+  for(let i=0;i<count;i++){
+   frames.push(await frame(data.subarray(i*stride,(i+1)*stride),{raw:{width:m.width,height:h,channels:4}},fit,signal))
+  }
   return await encode(frames,delay,signal)
  }catch(e){if(signal?.aborted)throw signal.reason;if(e.statusCode)throw e;throw fail(422,'No se pudo procesar la animación')}
 }
