@@ -16,9 +16,9 @@ module.exports=function(app){
    return res.status(status).json({status:false,error:status===500?'Error de procesamiento':e.message})
   }
  }
- app.post('/imagecreator/text-card',binary('LOCAL_GRAPHICS_ENABLED',body=>graphic('card',body)))
- app.post('/imagecreator/gradient',binary('LOCAL_GRAPHICS_ENABLED',body=>graphic('gradient',body)))
- app.post('/imagecreator/color-palette',binary('LOCAL_GRAPHICS_ENABLED',body=>graphic('swatch',body)))
+ app.post('/imagecreator/text-card',binary('LOCAL_GRAPHICS_ENABLED',(body,opts)=>graphic('card',body,opts)))
+ app.post('/imagecreator/gradient',binary('LOCAL_GRAPHICS_ENABLED',(body,opts)=>graphic('gradient',body,opts)))
+ app.post('/imagecreator/color-palette',binary('LOCAL_GRAPHICS_ENABLED',(body,opts)=>graphic('swatch',body,opts)))
  app.post('/tools/tts-local',binary('LOCAL_TTS_ENABLED',speech))
  app.get('/tools/tts-voices',(_req,res)=>{
   if(process.env.LOCAL_TTS_ENABLED!=='1')return res.status(503).json({status:false,error:'Motor local no configurado'})

@@ -32,10 +32,17 @@ function svgContent(kind,body){
  }else throw fail(400,'Plantilla inválida')
  return Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'">'+content+'</svg>')
 }
-async function graphic(kind,body){
+async function graphic(kind,body,{signal}={}){
+ signal?.throwIfAborted?.()
  const svg=svgContent(kind,body)
- try{return {buffer:await require('sharp')(svg,{limitInputPixels:2560000}).timeout({seconds:8}).png().toBuffer(),mime:'image/png'}}
- catch{throw fail(422,'No se pudo renderizar')}
+ try{
+  const buffer=await require('sharp')(svg,{limitInputPixels:2560000}).timeout({seconds:8}).png().toBuffer()
+  signal?.throwIfAborted?.()
+  return {buffer,mime:'image/png'}
+ }catch(e){
+  if(signal?.aborted)throw e
+  throw fail(422,'No se pudo renderizar')
+ }
 }
 function normalizeWav(buffer){
  if(!Buffer.isBuffer(buffer)||buffer.length<44||buffer.toString('ascii',0,4)!=='RIFF'||buffer.toString('ascii',8,12)!=='WAVE')throw fail(422,'Audio inválido')

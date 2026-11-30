@@ -36,3 +36,36 @@ test('all generated file endpoints have JSON POST and binary output',()=>{
   assert.equal(spec.paths['/v1'+p].get,undefined)
  }
 })
+
+test('graphic honors pre-aborted signal without rendering',async()=>{
+ const controller=new AbortController()
+ controller.abort(new Error('client cancelled'))
+ await assert.rejects(graphic('card',{text:'Hola'},{signal:controller.signal}),/client cancelled/)
+})
+
+test('/tools/txt2qr generates a valid PNG, rejects empty or oversized text with 400 and respects abortSignal',async()=>{
+ const register=require('../src/api/tools/text2qr')
+ const handlers={}
+ register({get(p,fn){handlers[p]=fn}})
+ const call=async(query,abortSignal)=>{
+  const res={code:200,headers:{},body:null,setHeader(k,v){this.headers[k]=v},writeHead(c,h){this.code=c;Object.assign(this.headers,h)},status(n){this.code=n;return this},json(v){this.body=v;return this},end(v){this.body=v;return this}}
+  await handlers['/tools/txt2qr']({query,abortSignal},res)
+  return res
+ }
+ const ok=await call({text:'https://example.test/ok'})
+ assert.equal(ok.code,200)
+ assert.equal(ok.headers['Content-Type'],'image/png')
+ assert.equal(ok.headers['Cache-Control'],'no-store')
+ assert.ok(Buffer.isBuffer(ok.body)&&ok.body.subarray(0,8).equals(Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a])))
+
+ const empty=await call({text:'   '})
+ assert.equal(empty.code,400)
+
+ const tooLong=await call({text:'a'.repeat(2049)})
+ assert.equal(tooLong.code,400)
+
+ const controller=new AbortController()
+ controller.abort(new Error('aborted'))
+ const aborted=await call({text:'hello'},controller.signal)
+ assert.equal(aborted.body,null)
+})
