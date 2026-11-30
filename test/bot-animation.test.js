@@ -14,19 +14,22 @@ async function fixture(count=3,delay=200,format='gif'){
 test('animated sticker retains distinct frames, duration and bounded WebP output',async()=>{
  for(const format of ['gif','webp']){
   const output=await animatedSticker(await fixture(3,200,format))
-  const m=await sharp(output.buffer).metadata()
+  const m=await sharp(output.buffer,{animated:true}).metadata()
   assert.equal(output.mime,'image/webp');assert.equal(m.format,'webp')
-  assert.equal(m.width,512);assert.equal(m.pageHeight,512);assert.equal(m.pages,3)
+  assert.equal(m.width,512);assert.equal(m.pageHeight,512);assert.equal(m.height,1536);assert.equal(m.pages,3)
   assert.deepEqual(m.delay,[200,200,200]);assert.ok(output.buffer.length<=500000)
   // Verify frame content and order, not merely animation metadata.
   const {data,info}=await sharp(output.buffer,{pages:-1}).ensureAlpha().raw().toBuffer({resolveWithObject:true})
   assert.equal(info.height,1536);assert.equal(info.channels,4)
   const reds=Array.from({length:3},(_,i)=>data[((i*512+256)*512+256)*4])
-  for(let i=0;i<reds.length;i++)assert.ok(Math.abs(reds[i]-i*47)<18,'unexpected frame '+i+': '+reds[i])
+  for(let i=0;i<reds.length;i++){
+   assert.ok(Math.abs(reds[i]-i*47)<18,'unexpected frame '+i+': '+reds[i])
+   assert.equal(data[i*512*512*4+3],0,'transparent corner in frame '+i)
+  }
  }
  const result=await animatedBrat('hola mundo melodia')
- const meta=await sharp(result.buffer).metadata()
- assert.equal(meta.pages,3);assert.equal(meta.width,512);assert.deepEqual(meta.delay,[300,300,1000])
+ const meta=await sharp(result.buffer,{animated:true}).metadata()
+ assert.equal(meta.pages,3);assert.equal(meta.width,512);assert.equal(meta.pageHeight,512);assert.equal(meta.height,1536);assert.deepEqual(meta.delay,[300,300,1000])
  await assert.rejects(animatedBrat('hola'),e=>e.statusCode===400)
  await assert.rejects(animatedSticker(await fixture(17)),e=>e.statusCode===413)
  await assert.rejects(animatedSticker(await fixture(3,2500)),e=>e.statusCode===413)

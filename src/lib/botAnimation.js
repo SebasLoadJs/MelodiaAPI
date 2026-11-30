@@ -14,8 +14,10 @@ async function encode(frames,delay,signal){
   check(signal)
   const out=await sharp(raw,{raw:{width:512,height:512*frames.length,channels:4,pageHeight:512},limitInputPixels:MAX_PIXELS}).timeout({seconds:6}).webp({quality,alphaQuality:60,effort:1,loop:0,delay}).toBuffer()
   if(out.length<=MAX_OUTPUT){
-   const info=await sharp(out).metadata()
-   if((info.pages||1)<2||info.width!==512||info.pageHeight!==512)throw fail(422,'La animación no contiene fotogramas diferentes')
+   // Default metadata reads one page: pageHeight can be absent even for a valid animation.
+   const info=await sharp(out,{animated:true,limitInputPixels:MAX_PIXELS}).metadata()
+   if((info.pages||1)<2)throw fail(422,'La animación no contiene fotogramas diferentes')
+   if(info.width!==512||info.pageHeight!==512||info.height!==512*info.pages)throw fail(422,'Dimensiones de animación inválidas')
    return {buffer:out,mime:'image/webp'}
   }
  }
