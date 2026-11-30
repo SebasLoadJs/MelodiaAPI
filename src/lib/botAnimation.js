@@ -15,9 +15,13 @@ async function encode(frames,delay,signal){
   const out=await sharp(raw,{raw:{width:512,height:512*frames.length,channels:4,pageHeight:512},limitInputPixels:MAX_PIXELS}).timeout({seconds:6}).webp({quality,alphaQuality:60,effort:1,loop:0,delay}).toBuffer()
   if(out.length<=MAX_OUTPUT){
    // Default metadata reads one page: pageHeight can be absent even for a valid animation.
+   check(signal)
    const info=await sharp(out,{animated:true,limitInputPixels:MAX_PIXELS}).metadata()
    if((info.pages||1)<2)throw fail(422,'La animación no contiene fotogramas diferentes')
    if(info.width!==512||info.pageHeight!==512||info.height!==512*info.pages)throw fail(422,'Dimensiones de animación inválidas')
+   // Encoders may coalesce identical adjacent frames, but must preserve total duration.
+   if(!Array.isArray(info.delay)||info.delay.length!==info.pages||info.delay.reduce((a,b)=>a+b,0)!==delay.reduce((a,b)=>a+b,0))throw fail(422,'Duración de animación inválida')
+   check(signal)
    return {buffer:out,mime:'image/webp'}
   }
  }
@@ -39,7 +43,7 @@ async function animatedSticker(buffer,query={},signal){
  if(!['contain','cover'].includes(fit))throw fail(400,'Ajuste inválido')
  try{
   check(signal)
-  const m=await sharp(buffer,{limitInputPixels:MAX_PIXELS,failOn:'warning'}).metadata()
+  const m=await sharp(buffer,{animated:true,limitInputPixels:MAX_PIXELS,failOn:'warning'}).metadata()
   const count=m.pages||1,h=m.pageHeight||m.height
   if(count<2)throw fail(415,'El archivo debe ser animado')
   if(count>MAX_FRAMES||!m.width||!h||m.width*h*count>MAX_PIXELS)throw fail(413,'Máximo 16 fotogramas y 8 megapíxeles acumulados')
