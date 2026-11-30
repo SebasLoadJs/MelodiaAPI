@@ -4,7 +4,7 @@ const fs=require('node:fs/promises')
 const os=require('node:os')
 const path=require('node:path')
 const {main}=require('../scripts/import-local-catalog')
-const {createCatalog,normalize,fts}=require('../src/lib/localCatalog')
+const {createCatalog,normalize,fts,musicBrainzId}=require('../src/lib/localCatalog')
 const {openapiDocument}=require('../src/lib/v1Contract')
 const {approved}=require('../src/lib/commercialPolicy')
 const mbid='12345678-1234-1234-1234-123456789abc'
@@ -53,4 +53,84 @@ test('ISRC lookup excludes title-only matches and returns multiple recordings de
  assert.deepEqual(c.search('track','USABC2600001').items.map(x=>x.id),ids.slice(1))
  assert.deepEqual(c.search('track','USABC2600001',1).items.map(x=>x.id),[ids[1]])
  assert.equal(c.search('track','First').items[0].id,ids[1])
+})
+
+const mb=n=>'abcdef01-2345-4678-9abc-def0123456'+String(n).padStart(2,'0')
+async function musicIndex(t,rows){
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'melodia-music-'))
+ t.after(()=>fs.rm(dir,{recursive:true,force:true}))
+ const files={}
+ const db=path.join(dir,'catalog.sqlite')
+ const args=[db]
+ for(const [source,list] of Object.entries(rows)){
+  const f=path.join(dir,source);await fs.writeFile(f,list.map(x=>JSON.stringify(x)).join('\n'));args.push(source+'='+f)
+ }
+ await main(args)
+ const c=createCatalog({env:{LOCAL_CATALOG_ENABLED:'1',LOCAL_CATALOG_DB:db}})
+ t.after(()=>c.close())
+ return {c,db}
+}
+const musicRows={
+ 'musicbrainz-recording':[{id:mb(1),title:'Canción Ñandú',length:1000,'artist-credit':[{name:'Ana'}],isrcs:['USABC2600001']},{id:mb(2),title:'Second Song',isrcs:['USABC2600002']}],
+ 'musicbrainz-artist':[{id:mb(3),name:'Ana'}],
+ 'musicbrainz-release-group':[{id:mb(4),title:'Album Uno','artist-credit':[{name:'Ana'}]}]
+}
+test('MBID resolves exactly by uuid, mbid: prefix or canonical URL for the matching kind only',async t=>{
+ const {c}=await musicIndex(t,musicRows)
+ const ids=(k,q)=>c.search(k,q,10).items.map(x=>x.id)
+ assert.deepEqual(ids('track',mb(1)),[mb(1)])
+ assert.deepEqual(ids('track',mb(1).toUpperCase()),[mb(1)])
+ assert.deepEqual(ids('track','mbid:'+mb(1)),[mb(1)])
+ assert.deepEqual(ids('track','MBID: '+mb(1)),[mb(1)])
+ assert.deepEqual(ids('track','https://musicbrainz.org/recording/'+mb(1)+'/'),[mb(1)])
+ assert.deepEqual(ids('artist','https://musicbrainz.org/artist/'+mb(3)),[mb(3)])
+ assert.deepEqual(ids('album','https://musicbrainz.org/release-group/'+mb(4)),[mb(4)])
+ assert.deepEqual(ids('album',mb(4)),[mb(4)])
+ // unknown id, wrong kind and wrong-entity URL never produce a guess
+ assert.deepEqual(ids('track',mb(9)),[])
+ assert.deepEqual(ids('artist',mb(1)),[])
+ assert.deepEqual(ids('track','https://musicbrainz.org/artist/'+mb(3)),[])
+ assert.equal(c.search('track',mb(1),10).provider,'local-catalog')
+ assert.equal(c.search('track',mb(1),10).items[0].url,'https://musicbrainz.org/recording/'+mb(1))
+})
+test('malformed mbid: queries return 400 and non-MBID kinds ignore MBID parsing',async t=>{
+ const {c}=await musicIndex(t,musicRows)
+ for(const q of ['mbid:','mbid:abc','mbid:'+mb(1)+'x','mbid:12345678-1234-1234-1234-12345678'])assert.throws(()=>c.search('track',q,10),{statusCode:400},q)
+ assert.throws(()=>musicBrainzId('mbid:zzz','track'),{statusCode:400})
+ assert.equal(musicBrainzId('Canción Ñandú','track'),null)
+ assert.equal(musicBrainzId(mb(1),'anime'),null)
+ assert.equal(musicBrainzId(mb(1),'track').id,mb(1))
+ assert.equal(musicBrainzId('https://musicbrainz.org/artist/'+mb(3),'track').mismatch,true)
+ assert.equal(musicBrainzId('https://evil.example/recording/'+mb(1),'track'),null)
+ // text search still works
+ assert.deepEqual(c.search('track','canción ñandú',10).items.map(x=>x.id),[mb(1)])
+})
+test('ISRC edge cases: unknown code, Unicode, limits, malformed code and legacy index',async t=>{
+ const {c,db}=await musicIndex(t,musicRows)
+ const {DatabaseSync}=require('node:sqlite')
+ assert.deepEqual(c.search('track','USABC2600099',10).items,[])
+ assert.deepEqual(c.search('track','US-ABC-26-00002',10).items.map(x=>x.id),[mb(2)])
+ // Unicode text search with diacritics folded; full-width/odd characters never match an ISRC
+ assert.deepEqual(c.search('track','CANCION NANDU',10).items.map(x=>x.id),[mb(1)])
+ assert.deepEqual(c.search('track','ＵＳＡＢＣ２６００００１',10).items,[])
+ // malformed code: not an ISRC lookup and not an error. A truncated code is ordinary
+ // prefix text search over the indexed tokens; an over-long one matches nothing.
+ assert.deepEqual(c.search('track','USABC26000',10).items.map(x=>x.id).sort(),[mb(1),mb(2)])
+ assert.deepEqual(c.search('track','USABC26000012',10).items,[])
+ assert.deepEqual(c.search('track','US-ABC-26-0000',10).items,[])
+ // limits
+ assert.throws(()=>c.search('track','a'.repeat(201),10),{statusCode:400})
+ assert.throws(()=>c.search('track','a b c d e f g h i j k l m',10),{statusCode:400})
+ assert.throws(()=>c.search('track','USABC2600001',0),{statusCode:400})
+ assert.throws(()=>c.search('track','USABC2600001',26),{statusCode:400})
+ assert.throws(()=>c.search('track','***',10),{statusCode:400})
+ // legacy index whose searchable column has no ISRC tokens: no hit, no failure
+ c.close()
+ const raw=new DatabaseSync(db)
+ raw.exec("UPDATE records SET searchable=title; INSERT INTO records_fts(records_fts) VALUES('rebuild')")
+ raw.close()
+ const legacy=createCatalog({env:{LOCAL_CATALOG_ENABLED:'1',LOCAL_CATALOG_DB:db}})
+ t.after(()=>legacy.close())
+ assert.deepEqual(legacy.search('track','USABC2600001',10).items,[])
+ assert.deepEqual(legacy.search('track','second song',10).items.map(x=>x.id),[mb(2)])
 })

@@ -7,6 +7,7 @@ const MBID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
 const QID=/^Q[1-9][0-9]{0,12}$/
 const mbKinds={'musicbrainz-recording':'track','musicbrainz-artist':'artist','musicbrainz-release-group':'album'}
 const wikiKinds={'Q1107':'anime','Q63952888':'anime','Q8274':'manga','Q21198342':'manga','Q11424':'film','Q5398426':'series','Q571':'book'}
+const mbKindSet=new Set(['track','artist','album'])
 const kinds=new Set(['track','artist','album','anime','manga','film','series','book'])
 const string=(s,n=500)=>typeof s==='string'?s.trim().slice(0,n)||null:null
 const arr=x=>Array.isArray(x)?x:[]
@@ -36,6 +37,26 @@ function externalId(value){
   return {provider:prefixed[1].toLowerCase(),id}
  }
  for(const [provider,pattern] of EXTERNAL_URLS){const m=q.match(pattern);if(m)return {provider,id:m[1]}}
+ return null
+}
+const MB_PREFIX=/^mbid\s*:(.*)$/i
+const MB_URL=/^https:\/\/musicbrainz\.org\/(recording|artist|release-group)\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/?$/i
+const MB_URL_KIND={recording:'track',artist:'artist','release-group':'album'}
+// Exact MusicBrainz ID query for track/artist/album: bare UUID, "mbid:<uuid>" or a
+// canonical entity URL. A URL for a different entity type resolves to {mismatch:true}
+// (empty result), never to a guess. Malformed "mbid:" input is a 400.
+function musicBrainzId(value,kind){
+ if(!mbKindSet.has(kind)||typeof value!=='string')return null
+ const q=value.trim()
+ const prefixed=q.match(MB_PREFIX)
+ if(prefixed){
+  const id=prefixed[1].trim()
+  if(!MBID.test(id))throw fail(400,'Identificador MBID inválido')
+  return {id:id.toLowerCase()}
+ }
+ if(MBID.test(q))return {id:q.toLowerCase()}
+ const url=q.match(MB_URL)
+ if(url)return MB_URL_KIND[url[1].toLowerCase()]===kind?{id:url[2].toLowerCase()}:{id:null,mismatch:true}
  return null
 }
 function normalize(source,r){
@@ -90,11 +111,15 @@ function createCatalog({env=process.env,allowedKinds=kinds,validateId=(_kind,id)
   if(!allowedKinds.has(kind)||!Number.isInteger(limit)||limit<1||limit>25)throw fail(400,'Consulta inválida')
   const code=kind==='track'?isrc(q):null
   const ext=kind==='anime-index'?externalId(q):null
-  const query=ext?null:fts(code||q)
+  const mbRef=musicBrainzId(q,kind)
+  if(mbRef?.mismatch)return {provider:'local-catalog',items:[]}
+  const query=ext||mbRef?null:fts(code||q)
   try{
    // FTS narrows candidates using the existing index. Verify the actual ISRC
    // array before LIMIT so titles containing a code cannot create false hits.
-   const rows=ext
+   const rows=mbRef
+    ?open().prepare('SELECT data FROM records WHERE kind=? AND id=? LIMIT ?').all(kind,mbRef.id,limit)
+    :ext
     ?open().prepare("SELECT r.data FROM records_fts JOIN records r ON r.rowid=records_fts.rowid WHERE records_fts MATCH ? AND r.kind=? AND EXISTS (SELECT 1 FROM json_each(r.data, '$.externalIds') WHERE key=? AND value=?) ORDER BY r.id LIMIT ?").all('"'+ext.provider+ext.id+'"',kind,ext.provider,ext.id,limit)
     :code
     ?open().prepare("SELECT r.data FROM records_fts JOIN records r ON r.rowid=records_fts.rowid WHERE records_fts MATCH ? AND r.kind=? AND EXISTS (SELECT 1 FROM json_each(r.data, '$.isrcs') WHERE upper(value)=?) ORDER BY r.id LIMIT ?").all('"'+code+'"',kind,code,limit)
@@ -112,4 +137,4 @@ function createCatalog({env=process.env,allowedKinds=kinds,validateId=(_kind,id)
  }
  return {search,detail,close}
 }
-module.exports={externalId,normalize,initialize,insert,rebuild,fts,createCatalog,kinds,mbKinds}
+module.exports={externalId,musicBrainzId,normalize,initialize,insert,rebuild,fts,createCatalog,kinds,mbKinds}
