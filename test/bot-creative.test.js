@@ -32,3 +32,17 @@ test('bot endpoints are explicitly opt-in with documented formats and methods',(
  assert.ok(spec.paths['/v1/imagecreator/sticker'].post.requestBody.content['multipart/form-data'])
  assert.ok(spec.paths['/v1/imagecreator/sticker'].post.responses[200].content['image/webp'])
 })
+
+test('creative operations honor cancellation and normalize grayscale input to RGBA',async()=>{
+ const controller=new AbortController()
+ const reason=new Error('client disconnected')
+ controller.abort(reason)
+ await assert.rejects(brat('hola',controller.signal),e=>e===reason)
+ await assert.rejects(sticker(Buffer.alloc(0),{},controller.signal),e=>e===reason)
+ const gray=await sharp({create:{width:32,height:16,channels:3,background:'#888'}}).greyscale().png().toBuffer()
+ const out=await sticker(gray)
+ const {data,info}=await sharp(out.buffer).raw().toBuffer({resolveWithObject:true})
+ assert.equal(info.channels,4);assert.equal(data[3],0)
+ const center=(256*512+256)*4
+ assert.ok(Math.abs(data[center]-136)<12);assert.equal(data[center+3],255)
+})

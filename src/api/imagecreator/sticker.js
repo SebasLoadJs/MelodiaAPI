@@ -13,7 +13,7 @@ module.exports=function(app){
    await new Promise((resolve,reject)=>upload(req,res,error=>error?reject(error):resolve()))
    if(req.abortSignal?.aborted)return
    if(!req.file?.buffer)return res.status(400).json({status:false,error:'Archivo requerido'})
-   const result=await sticker(req.file.buffer,req.query)
+   const result=await sticker(req.file.buffer,req.query,req.abortSignal)
    if(req.abortSignal?.aborted)return
    return res.type(result.mime).send(result.buffer)
   }catch(e){

@@ -68,7 +68,7 @@ async function animatedBrat(text,signal){
   const frames=[]
   for(let i=0;i<words.length;i++){
    check(signal)
-   const image=await brat(words.slice(0,i+1).join(' '))
+   const image=await brat(words.slice(0,i+1).join(' '),signal)
    frames.push(await frame(image.buffer,{},'contain',signal))
   }
   const delay=words.map((_,i)=>i===words.length-1?1000:300)
