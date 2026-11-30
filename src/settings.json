@@ -1169,11 +1169,11 @@
         },
         {
           "name": "Local tracks",
-          "desc": "Busca grabaciones en MusicBrainz local",
+          "desc": "Busca grabaciones en MusicBrainz local por título, artista o ISRC exacto",
           "path": "/search/local-tracks?q=&limit=",
           "status": "ready",
           "params": {
-            "q": "Título o artista"
+            "q": "Título, artista o ISRC"
           }
         },
         {

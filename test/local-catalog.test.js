@@ -12,7 +12,7 @@ test('offline imports official JSON-lines shapes, builds FTS and excludes noncor
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'melodia-catalog-'))
  t.after(()=>fs.rm(dir,{recursive:true,force:true}))
  const mb=path.join(dir,'recording'),wd=path.join(dir,'wikidata'),db=path.join(dir,'catalog.sqlite')
- await fs.writeFile(mb,JSON.stringify({id:mbid,title:'Canción Example',length:1234,'artist-credit':[{name:'Example Artist'}],tags:[{name:'restricted'}],rating:{value:5}})+'\n')
+ await fs.writeFile(mb,JSON.stringify({id:mbid,title:'Canción Example',length:1234,'artist-credit':[{name:'Example Artist'}],isrcs:['us-abc-26-00001','USABC2600001','invalid'],tags:[{name:'restricted'}],rating:{value:5}})+'\n')
  await fs.writeFile(wd,'[\n'+JSON.stringify({id:'Q123',labels:{es:{value:'Anime Ejemplo'},en:{value:'Sample Anime'}},claims:{P31:[{mainsnak:{datavalue:{value:{id:'Q1107'}}}}]}})+',\n'+JSON.stringify({id:'Q999',labels:{en:{value:'Ignored'}}})+'\n]\n')
  assert.equal(await main([db,'musicbrainz-recording='+mb,'wikidata='+wd]),2)
  const c=createCatalog({env:{LOCAL_CATALOG_ENABLED:'1',LOCAL_CATALOG_DB:db}})
@@ -20,6 +20,10 @@ test('offline imports official JSON-lines shapes, builds FTS and excludes noncor
  const found=c.search('track','cancion',10)
  assert.equal(found.items[0].id,mbid)
  assert.equal(found.items[0].tags,undefined)
+ assert.deepEqual(found.items[0].isrcs,['USABC2600001'])
+ assert.equal(c.search('track','us-abc-26-00001',10).items[0].id,mbid)
+ assert.equal(c.search('track','USABC2600001',10).items[0].id,mbid)
+ assert.equal(c.search('track','USABC2600002',10).items.length,0)
  assert.equal(found.items[0].url,'https://musicbrainz.org/recording/'+mbid)
  assert.equal(c.search('anime','sample',10).items[0].id,'Q123')
  assert.equal(c.detail('anime','Q123').item.license,'CC0-1.0')
@@ -36,4 +40,17 @@ test('missing index and disabled catalog fail closed',()=>{
  const env={LOCAL_CATALOG_ENABLED:'1',LOCAL_CATALOG_DB:'/example/catalog.sqlite'}
  const spec=openapiDocument('',{commercialOnly:true,env})
  for(const p of ['/search/local-tracks','/search/local-artists','/search/local-albums','/anime/local-search','/anime/local-manga','/search/local-films','/search/local-series','/search/local-books','/search/local-entity'])assert.ok(spec.paths['/v1'+p].get)
+})
+
+test('ISRC lookup excludes title-only matches and returns multiple recordings deterministically',async t=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'melodia-isrc-'))
+ const source=path.join(dir,'recordings'),db=path.join(dir,'catalog.sqlite')
+ const ids=['12345678-1234-1234-1234-123456789ab0','12345678-1234-1234-1234-123456789ab1','12345678-1234-1234-1234-123456789ab2']
+ await fs.writeFile(source,[{id:ids[0],title:'USABC2600001'},{id:ids[1],title:'First',isrcs:['USABC2600001']},{id:ids[2],title:'Second',isrcs:['usabc2600001']}].map(x=>JSON.stringify(x)).join('\n'))
+ await main([db,'musicbrainz-recording='+source])
+ const c=createCatalog({env:{LOCAL_CATALOG_ENABLED:'1',LOCAL_CATALOG_DB:db}})
+ t.after(async()=>{c.close();await fs.rm(dir,{recursive:true,force:true})})
+ assert.deepEqual(c.search('track','USABC2600001').items.map(x=>x.id),ids.slice(1))
+ assert.deepEqual(c.search('track','USABC2600001',1).items.map(x=>x.id),[ids[1]])
+ assert.equal(c.search('track','First').items[0].id,ids[1])
 })

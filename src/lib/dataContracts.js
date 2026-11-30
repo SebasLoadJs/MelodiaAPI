@@ -31,7 +31,7 @@ const wd=licensed('wikidata','CC0-1.0'),cr=licensed('crossref','Crossref reusabl
 const search=(row,base=local,parameters={q,limit})=>({schema:obj({...base,items:{...arr(row),maxItems:25}}),parameters,example:Object.fromEntries([...Object.entries(base).filter(([,s])=>Object.hasOwn(s,'const')).map(([k,s])=>[k,s.const]),['items',[]]])})
 const detail=(row,parameters,base=local)=>({schema:obj({...base,item:row}),parameters})
 const contracts={
- '/search/local-tracks':search(music('track')),
+ '/search/local-tracks':search(music('track'),local,{q:{...q,description:'Título, artista o ISRC exacto (con o sin guiones)'},limit}),
  '/search/local-artists':search(music('artist')),
  '/search/local-albums':search(music('album')),
  '/anime/local-search':search(wiki('anime')),

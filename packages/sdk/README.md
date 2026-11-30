@@ -68,3 +68,7 @@ await sock.sendMessage(jid, {sticker: Buffer.from(webp)})
 const brat = await api.animatedBrat('hola mundo melodia')
 ```
 Requiere BOT_CREATIVE_ENABLED=1 y BOT_ANIMATION_ENABLED=1. GIF/WebP animado, 16 fotogramas, seis segundos, 8 megapíxeles acumulados y 500 KB de salida. No video ni metadatos de paquete; no recortes silenciosos de duración.
+
+### Identificación por ISRC
+
+`api.searchTracks('US-ABC-26-00001')` acepta un ISRC exacto con o sin guiones y sin distinguir mayúsculas. Devuelve todas las grabaciones coincidentes hasta `limit`, no una coincidencia aproximada por título. El ejemplo usa un identificador ilustrativo. Solo encuentra códigos presentes en el índice local importado; no identifica audio por sí solo.

@@ -10,6 +10,12 @@ const wikiKinds={'Q1107':'anime','Q63952888':'anime','Q8274':'manga','Q21198342'
 const kinds=new Set(['track','artist','album','anime','manga','film','series','book'])
 const string=(s,n=500)=>typeof s==='string'?s.trim().slice(0,n)||null:null
 const arr=x=>Array.isArray(x)?x:[]
+function isrc(value){
+ if(typeof value!=='string')return null
+ const v=value.trim().toUpperCase()
+ if(!/^(?:[A-Z]{2}[A-Z0-9]{3}\d{7}|[A-Z]{2}-[A-Z0-9]{3}-\d{2}-\d{5})$/.test(v))return null
+ return v.replace(/-/g,'')
+}
 function normalize(source,r){
  if(!r||typeof r!=='object')return []
  if(Object.hasOwn(mbKinds,source)){
@@ -17,7 +23,7 @@ function normalize(source,r){
   const title=string(source==='musicbrainz-artist'?r.name:r.title)
   if(!title)return []
   const credits=arr(r['artist-credit']).slice(0,20).map(x=>string(x.name??x.artist?.name,200)).filter(Boolean)
-  const data={id:r.id.toLowerCase(),kind:mbKinds[source],title,artists:credits,durationMs:Number.isSafeInteger(r.length)&&r.length>=0?r.length:null,firstReleaseDate:string(r['first-release-date'],20),isrcs:arr(r.isrcs).filter(x=>typeof x==='string'&&/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(x)).slice(0,20),source:'MusicBrainz',license:'CC0-1.0',url:'https://musicbrainz.org/'+source.slice('musicbrainz-'.length)+'/'+r.id}
+  const data={id:r.id.toLowerCase(),kind:mbKinds[source],title,artists:credits,durationMs:Number.isSafeInteger(r.length)&&r.length>=0?r.length:null,firstReleaseDate:string(r['first-release-date'],20),isrcs:[...new Set(arr(r.isrcs).slice(0,100).map(isrc).filter(Boolean))].slice(0,20),source:'MusicBrainz',license:'CC0-1.0',url:'https://musicbrainz.org/'+source.slice('musicbrainz-'.length)+'/'+r.id}
   return [data]
  }
  if(source!=='wikidata'||typeof r.id!=='string'||!QID.test(r.id))return []
@@ -60,9 +66,14 @@ function createCatalog({env=process.env,allowedKinds=kinds,validateId=(_kind,id)
  }
  function search(kind,q,limit=10){
   if(!allowedKinds.has(kind)||!Number.isInteger(limit)||limit<1||limit>25)throw fail(400,'Consulta inválida')
-  const query=fts(q)
+  const code=kind==='track'?isrc(q):null
+  const query=fts(code||q)
   try{
-   const rows=open().prepare('SELECT r.data FROM records_fts JOIN records r ON r.rowid=records_fts.rowid WHERE records_fts MATCH ? AND r.kind=? ORDER BY bm25(records_fts), r.id LIMIT ?').all(query,kind,limit)
+   // FTS narrows candidates using the existing index. Verify the actual ISRC
+   // array before LIMIT so titles containing a code cannot create false hits.
+   const rows=code
+    ?open().prepare("SELECT r.data FROM records_fts JOIN records r ON r.rowid=records_fts.rowid WHERE records_fts MATCH ? AND r.kind=? AND EXISTS (SELECT 1 FROM json_each(r.data, '$.isrcs') WHERE upper(value)=?) ORDER BY r.id LIMIT ?").all('"'+code+'"',kind,code,limit)
+    :open().prepare('SELECT r.data FROM records_fts JOIN records r ON r.rowid=records_fts.rowid WHERE records_fts MATCH ? AND r.kind=? ORDER BY bm25(records_fts), r.id LIMIT ?').all(query,kind,limit)
    return {provider:'local-catalog',items:rows.map(r=>JSON.parse(r.data))}
   }catch(e){if(e.statusCode)throw e;throw fail(503,'Índice local no disponible')}
  }
