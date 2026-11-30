@@ -136,6 +136,12 @@ export class MelodiaClient {
   async searchGifs(q, options = {}) { return this.get('/v1/search/tenor', { q }, options) }
   async searchBooru(q, options = {}) { return this.get('/v1/search/booru', { q, adult: options.adult ? '1' : undefined }, options) }
   async searchPokemon(q, options = {}) { return this.get('/v1/search/pokemon', { q }, options) }
+  async searchItunesSongs(q, options = {}) { return this.get('/v1/search/itunes-songs', { q, country: options.country, limit: options.limit }, options) }
+  async searchItunesAlbums(q, options = {}) { return this.get('/v1/search/itunes-albums', { q, country: options.country, limit: options.limit }, options) }
+  async searchItunesArtists(q, options = {}) { return this.get('/v1/search/itunes-artists', { q, country: options.country, limit: options.limit }, options) }
+  async lookupItunes(id, options = {}) { return this.get('/v1/search/itunes-lookup', { id, country: options.country }, options) }
+  async searchLyrics(q, options = {}) { return this.get('/v1/search/lyrics-catalog', { q, limit: options.limit }, options) }
+  async getLyrics(id, options = {}) { return this.get('/v1/search/lyrics-synced', { id }, options) }
   async createJob(kind, input, options = {}) { return (await this.request('/v1/jobs', { ...options, method: 'POST', body: { kind, input } })).data }
   async waitForJob(id, { signal, intervalMs = 1000, timeoutMs = 600_000 } = {}) {
     const deadline = AbortSignal.timeout(timeoutMs)

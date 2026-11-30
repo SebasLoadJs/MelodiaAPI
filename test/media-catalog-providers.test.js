@@ -18,17 +18,25 @@ test('Apple metadata excludes promotional media and validates country',async()=>
  assert.equal(r.items[0].artworkUrl100,undefined)
  assert.throws(()=>country('abc'),{statusCode:400})
 })
-test('lyrics catalog returns flags only and text needs separate authorization',async()=>{
+test('lyrics catalog and detail work by default without keys and allow explicit opt-out',async()=>{
  let calls=0
- const http={get:async()=>{calls++;return {data:[{id:1,trackName:'Song',plainLyrics:'example',syncedLyrics:'[00:00.00]example'}]}}}
- const c=createCatalog({env,http})
+ const http={get:async(url)=>{
+  calls++
+  if(url.includes('/api/get/'))return {data:{id:1,trackName:'Original test',syncedLyrics:'[00:00.00]test fixture'}}
+  return {data:[{id:1,trackName:'Song',plainLyrics:'example',syncedLyrics:'[00:00.00]example'}]}
+ }}
+ const tick=(()=>{let t=0;return()=>t+=5000})()
+ const c=createCatalog({env:{},now:tick,http})
  const r=await c.lyricSearch('song',10)
  assert.equal(r.items[0].hasSyncedLyrics,true)
  assert.equal(r.items[0].syncedLyrics,undefined)
- await assert.rejects(c.lyricDetail(1),{statusCode:503})
- assert.equal(calls,1)
- const authorized=createCatalog({env:{...env,LRCLIB_LYRICS_AUTHORIZED:'1'},http:{get:async()=>({data:{id:1,trackName:'Original test',syncedLyrics:'[00:00.00]test fixture'}})}})
- assert.equal((await authorized.lyricDetail(1)).item.syncedLyrics,'[00:00.00]test fixture')
+ assert.equal((await c.lyricDetail(1)).item.syncedLyrics,'[00:00.00]test fixture')
+ assert.equal(calls,2)
+ const disabled=createCatalog({env:{ITUNES_ENABLED:'0',LRCLIB_ENABLED:'0',LRCLIB_LYRICS_AUTHORIZED:'0'},http})
+ await assert.rejects(disabled.songs('song','US',10),{statusCode:503})
+ await assert.rejects(disabled.lyricSearch('song',10),{statusCode:503})
+ const noDetail=createCatalog({env:{LRCLIB_LYRICS_AUTHORIZED:'0'},http})
+ await assert.rejects(noDetail.lyricDetail(1),{statusCode:503})
 })
 test('Steam accepts zero active players',async()=>{
  const c=createCatalog({env,http:{get:async(url,opts)=>{

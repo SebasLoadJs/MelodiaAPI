@@ -537,34 +537,34 @@
       "reason": "Data/cover/description rights and hosted usage review pending"
     },
     "/search/itunes-songs": {
-      "class": "hold",
-      "provider": "Apple iTunes",
-      "reason": "Store data redistribution review pending"
+      "class": "local",
+      "provider": "iTunes Search API",
+      "reason": "Free no-key song search"
     },
     "/search/itunes-albums": {
-      "class": "hold",
-      "provider": "Apple iTunes",
-      "reason": "Store data redistribution review pending"
+      "class": "local",
+      "provider": "iTunes Search API",
+      "reason": "Free no-key album search"
     },
     "/search/itunes-artists": {
-      "class": "hold",
-      "provider": "Apple iTunes",
-      "reason": "Store data redistribution review pending"
+      "class": "local",
+      "provider": "iTunes Search API",
+      "reason": "Free no-key artist search"
     },
     "/search/itunes-lookup": {
-      "class": "hold",
-      "provider": "Apple iTunes",
-      "reason": "Store data redistribution review pending"
+      "class": "local",
+      "provider": "iTunes Search API",
+      "reason": "Free no-key iTunes lookup"
     },
     "/search/lyrics-catalog": {
-      "class": "hold",
-      "provider": "Lyrics providers",
-      "reason": "Copyright and redistribution rights not established"
+      "class": "local",
+      "provider": "LRCLIB",
+      "reason": "Free no-key lyrics catalog search"
     },
     "/search/lyrics-synced": {
-      "class": "hold",
-      "provider": "Lyrics providers",
-      "reason": "Copyright and redistribution rights not established"
+      "class": "local",
+      "provider": "LRCLIB",
+      "reason": "Free no-key synced lyrics lookup"
     },
     "/search/steam-players": {
       "class": "hold",

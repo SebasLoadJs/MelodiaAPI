@@ -144,6 +144,12 @@ export class MelodiaClient {
   searchGifs(q: string, options?: RequestOptions): Promise<Array<{ id: string; title: string; mp4: string | null; gif: string }>>;
   searchBooru(q: string, options?: RequestOptions & { adult?: boolean }): Promise<Array<{ id: string; url: string; type: 'image' | 'gif' | 'video' }>>;
   searchPokemon(q: string, options?: RequestOptions): Promise<Record<string, unknown>>;
+  searchItunesSongs(q: string, options?: SearchOptions & { country?: string }): Promise<Record<string, unknown>>;
+  searchItunesAlbums(q: string, options?: SearchOptions & { country?: string }): Promise<Record<string, unknown>>;
+  searchItunesArtists(q: string, options?: SearchOptions & { country?: string }): Promise<Record<string, unknown>>;
+  lookupItunes(id: number | string, options?: RequestOptions & { country?: string }): Promise<Record<string, unknown>>;
+  searchLyrics(q: string, options?: SearchOptions): Promise<Record<string, unknown>>;
+  getLyrics(id: number | string, options?: RequestOptions): Promise<Record<string, unknown>>;
   createJob(kind: 'ocr' | 'screenshot' | 'tts' | 'youtube-audio', input: Record<string, string>, options?: RequestOptions): Promise<Job>;
   waitForJob(id: string, options?: { signal?: AbortSignal; intervalMs?: number; timeoutMs?: number }): Promise<Job>;
   download(signedUrl: string, options?: { signal?: AbortSignal }): Promise<Response>;

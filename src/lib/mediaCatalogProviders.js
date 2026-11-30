@@ -46,15 +46,16 @@ function createCatalog({env=process.env,http=axios,now=Date.now}={}){
   return {provider:name,...r.value}
  }
  async function itunes(path,params,s){
-  if(env.ITUNES_ENABLED!=='1')throw fail(503,'iTunes no configurado')
+  if(env.ITUNES_ENABLED==='0')throw fail(503,'iTunes deshabilitado')
   return fetch('itunes','https://itunes.apple.com'+path,params,{},s,d=>{
    if(!Array.isArray(d?.results))throw new Error('Invalid store response')
    return {items:d.results.slice(0,25).map(apple)}
   })
  }
  async function lyrics(path,params,s,normalize,cache=true){
-  if(env.LRCLIB_ENABLED!=='1'||!env.LRCLIB_CONTACT?.trim())throw fail(503,'LRCLIB no configurado')
-  return fetch('lrclib','https://lrclib.net'+path,params,{'User-Agent':'MelodiaAPI/1.0 ('+env.LRCLIB_CONTACT+')'},s,normalize,{cache})
+  if(env.LRCLIB_ENABLED==='0')throw fail(503,'LRCLIB deshabilitado')
+  const contact=env.LRCLIB_CONTACT?.trim()||'melodiaapi@users.noreply.github.com'
+  return fetch('lrclib','https://lrclib.net'+path,params,{'User-Agent':'MelodiaAPI/1.0 ('+contact+')'},s,normalize,{cache})
  }
  async function youtube(path,params,s,normalize){
   if(env.YOUTUBE_DATA_ENABLED!=='1'||!env.YOUTUBE_DATA_API_KEY)throw fail(503,'YouTube Data no configurado')
@@ -67,7 +68,7 @@ function createCatalog({env=process.env,http=axios,now=Date.now}={}){
   lookup:async(id,c,s)=>{const r=await itunes('/lookup',{id,country:c},s);if(!r.items.length)throw fail(404,'No encontrado');return r},
   lyricSearch:async(q,l,s)=>{const r=await lyrics('/api/search',{q},s,d=>{if(!Array.isArray(d))throw new Error('Invalid response');return {items:d.slice(0,25).map(lyric)}});return {...r,items:r.items.slice(0,l)}},
   lyricDetail:async(id,s)=>{
-   if(env.LRCLIB_LYRICS_AUTHORIZED!=='1')throw fail(503,'Redistribución de letras no habilitada')
+   if(env.LRCLIB_LYRICS_AUTHORIZED==='0')throw fail(503,'Redistribución de letras deshabilitada')
    return lyrics('/api/get/'+id,{},s,d=>{if(!d||!Number.isSafeInteger(d.id))throw new Error('Invalid response');return {item:{...lyric(d),plainLyrics:str(d.plainLyrics,100000),syncedLyrics:str(d.syncedLyrics,100000)}}},false)
   },
   steamPlayers:async(id,s)=>{
