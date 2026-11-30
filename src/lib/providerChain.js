@@ -29,11 +29,17 @@ function withTimeout(run, timeoutMs, provider, parentSignal) {
   })
 }
 
+function redactSecrets(text) {
+  return String(text || 'Provider failed')
+    .replace(/([?&](?:key|apikey|api_key|token|access_token|secret)=)[^&\s]+/gi, '$1[REDACTED]')
+    .replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]+/gi, '$1[REDACTED]')
+}
+
 function safeError(error, provider) {
   return {
     provider,
     code: String(error?.code || 'PROVIDER_FAILED'),
-    message: String(error?.message || 'Provider failed').slice(0, 180)
+    message: redactSecrets(error?.message).slice(0, 180)
   }
 }
 

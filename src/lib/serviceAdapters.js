@@ -24,6 +24,13 @@ function coordinate(value, max) {
 function publicUrl(raw) {
   try { const url = new URL(raw); return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : null } catch { return null }
 }
+const SECRET_PARAM_KEYS = new Set(['key', 'apikey', 'api_key', 'token', 'access_token', 'secret'])
+
+function safeCacheParams(params) {
+  if (!params || typeof params !== 'object') return params
+  return Object.fromEntries(Object.entries(params).filter(([k]) => !SECRET_PARAM_KEYS.has(k.toLowerCase())))
+}
+
 function createService({ http = axios, env = process.env } = {}) {
   const gates = Object.fromEntries(['searxng', 'libretranslate', 'open-meteo'].map(name => [name, new Bulkhead({ name, concurrency: 2, maxQueue: 4, queueTimeoutMs: 1500 })]))
   const chains = Object.fromEntries(Object.keys(gates).map(name => [name, createProviderChain({ name: 'service-' + name, timeoutMs: 9000, cacheTtlMs: 120000, cacheMax: 64 })]))
@@ -33,7 +40,7 @@ function createService({ http = axios, env = process.env } = {}) {
       const result = await http.request({ method: body ? 'POST' : 'GET', url, params, data: body, signal: deadline, timeout: 7500, proxy: false, maxRedirects: 0, maxContentLength: 2 * 1024 * 1024, maxBodyLength: 65536, headers: { Accept: 'application/json' } })
       return normalize(result.data)
     }, { signal: deadline })
-    const result = await chains[name].run([{ name, run: ({ signal: deadline }) => execute(deadline) }], { signal, cache, cacheKey: cache ? JSON.stringify([url, params]) : '' })
+    const result = await chains[name].run([{ name, run: ({ signal: deadline }) => execute(deadline) }], { signal, cache, cacheKey: cache ? JSON.stringify([url, safeCacheParams(params)]) : '' })
     if (result.value == null) {
       if (result.errors.some(x => /^BULKHEAD_/.test(x.code))) throw fail(503, 'Proveedor ocupado')
       throw fail(502, 'Proveedor no disponible')
