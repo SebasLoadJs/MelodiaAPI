@@ -39,3 +39,77 @@ test('anime dataset cannot be commercially enabled without a derivative access U
  const spec=openapiDocument()
  for(const p of ['/search/local-cities','/search/local-city','/search/local-countries','/search/local-country','/anime/offline-search','/anime/offline-detail'])assert.ok(spec.paths['/v1'+p].get)
 })
+async function animeIndex(t,lines){
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'melodia-anime-ids-'))
+ t.after(()=>fs.rm(root,{recursive:true,force:true}))
+ const file=path.join(root,'anime.jsonl'),db=path.join(root,'anime.sqlite')
+ await fs.writeFile(file,[JSON.stringify({license:{name:'ODbL'}}),...lines.map(x=>JSON.stringify(x))].join('\n')+'\n')
+ assert.equal(await main(['anime',db,'anime='+file]),lines.length)
+ return db
+}
+function regional(db){return createRegional({env:{ANIME_INDEX_ENABLED:'1',ANIME_INDEX_DB:db,ANIME_DERIVED_DB_URL:'https://example.test/odbl.sqlite'}})}
+const idFixture=[
+ {title:'Example Anime',sources:['https://anilist.co/anime/123','https://myanimelist.net/anime/456','https://anidb.net/anime/789','https://kitsu.app/anime/101'],synonyms:['Ejemplo']},
+ {title:'Other Show',sources:['https://anilist.co/anime/999','https://myanimelist.net/anime/123']},
+ {title:'86',sources:['https://anilist.co/anime/86000','https://myanimelist.net/anime/86']}
+]
+test('anime offline search resolves exact external IDs by provider without cross-provider collisions',async t=>{
+ const c=regional(await animeIndex(t,idFixture))
+ t.after(()=>c.close())
+ const titles=q=>c.anime(q,10).items.map(x=>x.title)
+ assert.deepEqual(titles('anilist:123'),['Example Anime'])
+ assert.deepEqual(titles('mal:456'),['Example Anime'])
+ assert.deepEqual(titles('MAL:456'),['Example Anime'])
+ assert.deepEqual(titles(' anidb:789 '),['Example Anime'])
+ assert.deepEqual(titles('kitsu:101'),['Example Anime'])
+ assert.deepEqual(titles('https://myanimelist.net/anime/456'),['Example Anime'])
+ assert.deepEqual(titles('https://myanimelist.net/anime/456/'),['Example Anime'])
+ assert.deepEqual(titles('https://anilist.co/anime/123'),['Example Anime'])
+ assert.deepEqual(titles('https://kitsu.io/anime/101'),['Example Anime'])
+ // same number on another provider is a different record, never a guess
+ assert.deepEqual(titles('mal:123'),['Other Show'])
+ assert.deepEqual(titles('anilist:456'),[])
+ assert.deepEqual(titles('mal:999999'),[])
+ assert.equal(c.anime('anilist:123',10).license,'ODbL-1.0 + DbCL-1.0')
+})
+test('anime offline search rejects malformed provider-prefixed IDs and keeps text search for bare numbers',async t=>{
+ const c=regional(await animeIndex(t,idFixture))
+ t.after(()=>c.close())
+ for(const q of ['mal:abc','mal:0','anilist:','kitsu:01','anidb:1 2','anilist:1234567890123'])assert.throws(()=>c.anime(q,10),{statusCode:400},q)
+ // bare number: ordinary title/alias search, no provider guess
+ assert.deepEqual(c.anime('86',10).items.map(x=>x.title),['86'])
+ assert.deepEqual(c.anime('123',10).items,[])
+ assert.deepEqual(c.anime('ejemplo',10).items.map(x=>x.title),['Example Anime'])
+ assert.deepEqual(c.anime('other show',10).items.map(x=>x.title),['Other Show'])
+})
+test('anime ID lookup on an index imported before ID tokens returns no hits instead of failing',async t=>{
+ const {DatabaseSync}=require('node:sqlite')
+ const db=await animeIndex(t,idFixture)
+ const raw=new DatabaseSync(db)
+ raw.exec("UPDATE records SET searchable=title||' '||ifnull((SELECT group_concat(value,' ') FROM json_each(records.data,'$.aliases')),''); INSERT INTO records_fts(records_fts) VALUES('rebuild')")
+ raw.close()
+ const c=regional(db)
+ t.after(()=>c.close())
+ assert.deepEqual(c.anime('mal:456',10).items,[])
+ assert.deepEqual(c.anime('ejemplo',10).items.map(x=>x.title),['Example Anime'])
+})
+test('external ID parser accepts only provider-prefixed IDs and canonical URLs',()=>{
+ const {externalId}=require('../src/lib/localCatalog')
+ assert.deepEqual(externalId('mal:456'),{provider:'mal',id:'456'})
+ assert.equal(externalId('Example Anime'),null)
+ assert.equal(externalId('86'),null)
+ assert.throws(()=>externalId('mal:abc'),{statusCode:400})
+})
+test('/anime/offline-search route maps external ID queries to results and malformed IDs to 400',async t=>{
+ const c=regional(await animeIndex(t,idFixture))
+ t.after(()=>c.close())
+ const handlers=new Map()
+ require('../src/api/search/regional-catalog')({get(p,h){handlers.set(p,h)}},c)
+ const call=async q=>{const res={code:200,body:null,status(n){this.code=n;return this},json(v){this.body=v;return this}};await handlers.get('/anime/offline-search')({query:q},res);return res}
+ const ok=await call({q:'mal:456'})
+ assert.equal(ok.code,200)
+ assert.deepEqual(ok.body.result.items.map(x=>x.title),['Example Anime'])
+ const bad=await call({q:'mal:abc'})
+ assert.equal(bad.code,400)
+ assert.equal(bad.body.status,false)
+})

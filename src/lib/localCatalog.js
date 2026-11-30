@@ -16,6 +16,28 @@ function isrc(value){
  if(!/^(?:[A-Z]{2}[A-Z0-9]{3}\d{7}|[A-Z]{2}-[A-Z0-9]{3}-\d{2}-\d{5})$/.test(v))return null
  return v.replace(/-/g,'')
 }
+const EXTERNAL_PREFIX=/^(anilist|mal|anidb|kitsu)\s*:(.*)$/i
+const EXTERNAL_ID=/^[1-9]\d{0,11}$/
+const EXTERNAL_URLS=[
+ ['anilist',/^https:\/\/anilist\.co\/anime\/([1-9]\d{0,11})\/?$/],
+ ['mal',/^https:\/\/myanimelist\.net\/anime\/([1-9]\d{0,11})\/?$/],
+ ['anidb',/^https:\/\/anidb\.net\/anime\/([1-9]\d{0,11})\/?$/],
+ ['kitsu',/^https:\/\/kitsu\.(?:io|app)\/anime\/([1-9]\d{0,11})\/?$/]
+]
+// Exact anime external-ID query: "provider:id" or a canonical provider URL.
+// A bare number is never mapped to a provider (IDs collide across providers).
+function externalId(value){
+ if(typeof value!=='string')return null
+ const q=value.trim()
+ const prefixed=q.match(EXTERNAL_PREFIX)
+ if(prefixed){
+  const id=prefixed[2].trim()
+  if(!EXTERNAL_ID.test(id))throw fail(400,'Identificador externo inválido')
+  return {provider:prefixed[1].toLowerCase(),id}
+ }
+ for(const [provider,pattern] of EXTERNAL_URLS){const m=q.match(pattern);if(m)return {provider,id:m[1]}}
+ return null
+}
 function normalize(source,r){
  if(!r||typeof r!=='object')return []
  if(Object.hasOwn(mbKinds,source)){
@@ -38,7 +60,7 @@ function initialize(db){
 }
 function insert(db){
  const stmt=db.prepare('INSERT INTO records(id,kind,title,searchable,data) VALUES(?,?,?,?,?) ON CONFLICT(kind,id) DO UPDATE SET title=excluded.title,searchable=excluded.searchable,data=excluded.data')
- return r=>stmt.run(r.id,r.kind,r.title,[r.title,...(r.artists||[]),...Object.values(r.labels||{}),...(r.aliases||[]),...(r.isrcs||[])].join(' ').slice(0,12000),JSON.stringify(r))
+ return r=>stmt.run(r.id,r.kind,r.title,[r.title,...(r.artists||[]),...Object.values(r.labels||{}),...(r.aliases||[]),...(r.isrcs||[]),...Object.entries(r.externalIds||{}).map(([p,i])=>p+i)].join(' ').slice(0,12000),JSON.stringify(r))
 }
 function rebuild(db){db.exec("INSERT INTO records_fts(records_fts) VALUES('rebuild'); ANALYZE;")}
 function fts(q){
@@ -67,11 +89,14 @@ function createCatalog({env=process.env,allowedKinds=kinds,validateId=(_kind,id)
  function search(kind,q,limit=10){
   if(!allowedKinds.has(kind)||!Number.isInteger(limit)||limit<1||limit>25)throw fail(400,'Consulta inválida')
   const code=kind==='track'?isrc(q):null
-  const query=fts(code||q)
+  const ext=kind==='anime-index'?externalId(q):null
+  const query=ext?null:fts(code||q)
   try{
    // FTS narrows candidates using the existing index. Verify the actual ISRC
    // array before LIMIT so titles containing a code cannot create false hits.
-   const rows=code
+   const rows=ext
+    ?open().prepare("SELECT r.data FROM records_fts JOIN records r ON r.rowid=records_fts.rowid WHERE records_fts MATCH ? AND r.kind=? AND EXISTS (SELECT 1 FROM json_each(r.data, '$.externalIds') WHERE key=? AND value=?) ORDER BY r.id LIMIT ?").all('"'+ext.provider+ext.id+'"',kind,ext.provider,ext.id,limit)
+    :code
     ?open().prepare("SELECT r.data FROM records_fts JOIN records r ON r.rowid=records_fts.rowid WHERE records_fts MATCH ? AND r.kind=? AND EXISTS (SELECT 1 FROM json_each(r.data, '$.isrcs') WHERE upper(value)=?) ORDER BY r.id LIMIT ?").all('"'+code+'"',kind,code,limit)
     :open().prepare('SELECT r.data FROM records_fts JOIN records r ON r.rowid=records_fts.rowid WHERE records_fts MATCH ? AND r.kind=? ORDER BY bm25(records_fts), r.id LIMIT ?').all(query,kind,limit)
    return {provider:'local-catalog',items:rows.map(r=>JSON.parse(r.data))}
@@ -87,4 +112,4 @@ function createCatalog({env=process.env,allowedKinds=kinds,validateId=(_kind,id)
  }
  return {search,detail,close}
 }
-module.exports={normalize,initialize,insert,rebuild,fts,createCatalog,kinds,mbKinds}
+module.exports={externalId,normalize,initialize,insert,rebuild,fts,createCatalog,kinds,mbKinds}

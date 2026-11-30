@@ -10,3 +10,8 @@ node scripts/import-regional-catalog.js anime /data/anime.sqlite anime=/data/ani
 ```
 
 Use trusted verified files only. The two modes cannot mix licenses in one import. Mount indexes read-only, configure GEO_CATALOG_ENABLED/GEO_CATALOG_DB or ANIME_INDEX_ENABLED/ANIME_INDEX_DB/ANIME_DERIVED_DB_URL. No remote requests or new npm dependencies. Synthetic fixtures test real SQLite; full dataset import, distribution and performance benchmarks pending. No deployment.
+
+## Anime exact external-ID lookup
+`/anime/offline-search?q=` accepts `anilist:<id>`, `mal:<id>`, `anidb:<id>`, `kitsu:<id>` (provider case-insensitive, id `[1-9]\d{0,11}`) or a canonical anime URL of those four providers (`anilist.co`, `myanimelist.net`, `anidb.net`, `kitsu.io|kitsu.app`). Matching is exact per provider: the same number on another provider is a different record, and an unknown ID returns an empty list. A malformed ID with a known provider prefix returns 400. A bare number is never mapped to a provider; it runs the normal title/alias search. Manga and character IDs are not covered: the dataset contains anime only and no eligible manga/character source is configured (blocked).
+
+Implementation: provider+id tokens (for example `anilist123`) are added to the FTS `searchable` column at import time and each hit is verified against `externalIds` in the stored JSON. **Indexes imported before this change contain no such tokens: ID queries return no hits until the anime index is re-imported** with `scripts/import-regional-catalog.js anime`. Title/alias search on old indexes is unaffected. Schema `user_version` is unchanged.
