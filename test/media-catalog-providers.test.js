@@ -61,3 +61,63 @@ test('all new endpoints are documented and optional providers fail closed',async
  assert.equal(Object.keys(handlers).length,11)
  for(const p of Object.keys(handlers))assert.ok(openapiDocument().paths['/v1'+p].get)
 })
+const upstream=status=>Object.assign(new Error('Request failed with status code '+status+' key=private'),{response:{status}})
+const never=()=>{throw new Error('upstream must not be called')}
+function routes(service){
+ const handlers={}
+ register({get:(p,fn)=>{handlers[p]=fn}},service)
+ return async(path,query,abortSignal)=>{
+  const res={code:200,headers:{},body:null,setHeader(k,v){this.headers[k]=v},status(n){this.code=n;return this},json(v){this.body=v;return this}}
+  await handlers[path]({query,abortSignal},res)
+  return res
+ }
+}
+test('upstream 429 maps to 429 with Retry-After, never to an empty or missing result',async()=>{
+ const c=createCatalog({env,http:{get:async()=>{throw upstream(429)}}})
+ await assert.rejects(c.video('abcdefghijk'),{statusCode:429})
+ const call=routes(createCatalog({env,http:{get:async()=>{throw upstream(429)}}}))
+ const res=await call('/search/youtube-video',{id:'abcdefghijk'})
+ assert.equal(res.code,429)
+ assert.equal(res.headers['Retry-After'],'4')
+ assert.equal(res.body.status,false)
+ assert.equal(JSON.stringify(res.body).includes('private'),false)
+})
+test('upstream 5xx, network and malformed responses map to 502 and are not cached',async()=>{
+ let mode='fail',calls=0
+ const failures=[()=>{throw upstream(503)},()=>{throw Object.assign(new Error('socket hang up key=private'),{code:'ECONNRESET'})},()=>({data:{items:'nope'}})]
+ for(const failure of failures){
+  const c=createCatalog({env,http:{get:async()=>failure()}})
+  await assert.rejects(c.playlistItems('PLabcdefghij',5),{statusCode:502})
+ }
+ const c=createCatalog({env,now:(()=>{let t=0;return()=>t+=5000})(),http:{get:async()=>{calls++;if(mode==='fail')throw upstream(503);return {data:{items:[{id:'abcdefghijk',snippet:{title:'Video'},contentDetails:{duration:'PT1M'},statistics:{}}]}}}}})
+ await assert.rejects(c.video('abcdefghijk'),{statusCode:502})
+ mode='ok'
+ assert.equal((await c.video('abcdefghijk')).item.title,'Video')
+ assert.equal(calls,2)
+ const call=routes(createCatalog({env,http:{get:async()=>{throw upstream(503)}}}))
+ const res=await call('/search/youtube-video',{id:'abcdefghijk'})
+ assert.equal(res.code,502)
+ assert.equal(JSON.stringify(res.body).includes('private'),false)
+})
+test('an empty official YouTube answer is 404 not found, distinct from provider failure',async()=>{
+ const tick=(()=>{let t=0;return()=>t+=5000})()
+ const c=createCatalog({env,now:tick,http:{get:async()=>({data:{items:[]}})}})
+ for(const work of [()=>c.video('abcdefghijk'),()=>c.channel('UCabcdefghijklmnopqrstuv'),()=>c.playlist('PLabcdefghij')])await assert.rejects(work(),{statusCode:404})
+ const c404=createCatalog({env,now:tick,http:{get:async()=>{throw upstream(404)}}})
+ await assert.rejects(c404.video('abcdefghijk'),{statusCode:404})
+ const ok=createCatalog({env,now:tick,http:{get:async()=>({data:{items:[],pageInfo:{totalResults:0}}})}})
+ const page=await ok.playlistItems('PLabcdefghij',5)
+ assert.deepEqual(page.items,[])
+})
+test('a pre-aborted caller cancels before any upstream request and the API key is not in the cache key path',async()=>{
+ const controller=new AbortController();controller.abort(new Error('client closed'))
+ const c=createCatalog({env,http:{get:never}})
+ await assert.rejects(c.video('abcdefghijk',controller.signal),/client closed/)
+ await assert.rejects(c.songs('song','US',5,controller.signal),/client closed/)
+ const seen=[]
+ const c2=createCatalog({env,http:{get:async(url,opts)=>{seen.push(opts.params.key);return {data:{items:[{id:'abcdefghijk',snippet:{title:'V'},contentDetails:{},statistics:{}}]}}}}})
+ const a=await c2.video('abcdefghijk'),b=await c2.video('abcdefghijk')
+ assert.equal(seen.length,1)
+ assert.deepEqual(a,b)
+ assert.equal(JSON.stringify(a).includes('private'),false)
+})
