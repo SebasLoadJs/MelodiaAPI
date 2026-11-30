@@ -18,7 +18,7 @@ const productRules = [
   ['media-processing', /^\/tools\/(?:image-|audio-|video-thumbnail|remove-background)/],
   ['speech', /^\/tools\/(?:tts-|text-to-speech)/],
   ['web-extraction', /^\/tools\/(?:html-|feed-parse|scrape-source)/],
-  ['stickers', /^\/imagecreator\/(?:sticker|brat(?:-animated)?)$/],
+  ['stickers', /^\/imagecreator\/(?:(?:sticker|brat)(?:-animated)?)$/],
   ['image-generation', /^\/imagecreator\//]
 ]
 const catalog = (settings.categories || []).flatMap(category => (category.items || []).map(item => {

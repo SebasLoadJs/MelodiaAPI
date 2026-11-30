@@ -90,7 +90,7 @@ function openapiDocument(baseUrl = '', { commercialOnly = false, env = process.e
       if (mime) operation.responses[200] = { description: 'Processed file', content: { [mime]: { schema: { type: 'string', format: 'binary' } } } }
       paths['/v1' + item.legacyPath] = { post: operation }
     }
-    if (['/tools/image-info', '/tools/image-transform', '/tools/audio-metadata', '/tools/audio-cover', '/tools/audio-fingerprint', '/imagecreator/sticker'].includes(item.legacyPath)) {
+    if (['/tools/image-info', '/tools/image-transform', '/tools/audio-metadata', '/tools/audio-cover', '/tools/audio-fingerprint', '/imagecreator/sticker', '/imagecreator/sticker-animated'].includes(item.legacyPath)) {
       const operation = paths['/v1' + item.legacyPath].get
       operation.requestBody = { required: true, content: { 'multipart/form-data': { schema: { type: 'object', required: ['file'], properties: { file: { type: 'string', format: 'binary' } } } } } }
       const mimes = item.legacyPath === '/tools/image-transform' ? ['image/png','image/jpeg','image/webp','image/avif'] : item.legacyPath === '/tools/audio-cover' ? ['image/png'] : []

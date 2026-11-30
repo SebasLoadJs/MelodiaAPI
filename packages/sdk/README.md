@@ -59,3 +59,12 @@ await sock.sendMessage(jid, {image: Buffer.from(png)})
 ```
 
 Requires BOT_CREATIVE_ENABLED=1 on the server. No remote input URLs. Static stickers only; no pack metadata or animated GIF/video support in this phase.
+
+### Stickers animados
+
+```js
+const webp = await api.animatedSticker(gifBlob, {fit:'contain'})
+await sock.sendMessage(jid, {sticker: Buffer.from(webp)})
+const brat = await api.animatedBrat('hola mundo melodia')
+```
+Requiere BOT_CREATIVE_ENABLED=1 y BOT_ANIMATION_ENABLED=1. GIF/WebP animado, 16 fotogramas, seis segundos, 8 megapíxeles acumulados y 500 KB de salida. No video ni metadatos de paquete; no recortes silenciosos de duración.

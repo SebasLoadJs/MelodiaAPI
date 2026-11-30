@@ -11,6 +11,8 @@ const imageOutput=['image/png','image/jpeg']
 const binary=(mimes,query={},bodyExample)=>({mimes,query,bodyExample})
 const json=(schema,query={},example)=>({schema,query,example})
 const contracts={
+ '/imagecreator/brat-animated':binary(['image/webp'],{text:{required:true,schema:{type:'string',minLength:3,maxLength:120},description:'Texto de 2 a 12 palabras, máximo 120 caracteres',example:'hola mundo melodia'}}),
+ '/imagecreator/sticker-animated':binary(['image/webp'],{fit:choice(['contain','cover'],'contain','Mantener proporción con transparencia o recortar al cuadrado')}),
  '/imagecreator/brat':binary(['image/png'],{text:{required:true,schema:{type:'string',minLength:1,maxLength:120},description:'Texto de 1 a 120 caracteres',example:'hola mundo'}}),
  '/imagecreator/sticker':binary(['image/webp'],{fit:choice(['contain','cover'],'contain','Mantener proporción con transparencia o recortar al cuadrado')}),
  '/tools/image-convert':binary(imageOutput,{...dimensions,format:choice(['png','jpg'],'png','Formato de salida')}),

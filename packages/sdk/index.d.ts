@@ -134,6 +134,8 @@ export class MelodiaClient {
   voices(options?: RequestOptions): Promise<{engine:'espeak-ng';voices:Voice[]}>;
   brat(text:string, options?:RequestOptions): Promise<ArrayBuffer>;
   sticker(file:Blob, options?:FileOptions & {fit?:'contain'|'cover'}): Promise<ArrayBuffer>;
+  animatedBrat(text:string, options?:RequestOptions): Promise<ArrayBuffer>;
+  animatedSticker(file:Blob, options?:FileOptions & {fit?:'contain'|'cover'}): Promise<ArrayBuffer>;
   createJob(kind: 'ocr' | 'screenshot' | 'tts' | 'youtube-audio', input: Record<string, string>, options?: RequestOptions): Promise<Job>;
   waitForJob(id: string, options?: { signal?: AbortSignal; intervalMs?: number; timeoutMs?: number }): Promise<Job>;
   download(signedUrl: string, options?: { signal?: AbortSignal }): Promise<Response>;

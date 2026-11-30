@@ -126,6 +126,8 @@ export class MelodiaClient {
   async voices(options = {}) { return this.get('/v1/tools/tts-voices', {}, options) }
   async brat(text, options = {}) { return this.get('/v1/imagecreator/brat', {text}, options) }
   async sticker(file, options = {}) { return this.#file('/v1/imagecreator/sticker',file,options,{fit:options.fit}) }
+  async animatedBrat(text, options = {}) { return this.get('/v1/imagecreator/brat-animated', {text}, options) }
+  async animatedSticker(file, options = {}) { return this.#file('/v1/imagecreator/sticker-animated',file,options,{fit:options.fit}) }
   async createJob(kind, input, options = {}) { return (await this.request('/v1/jobs', { ...options, method: 'POST', body: { kind, input } })).data }
   async waitForJob(id, { signal, intervalMs = 1000, timeoutMs = 600_000 } = {}) {
     const deadline = AbortSignal.timeout(timeoutMs)

@@ -523,7 +523,7 @@
         },
         {
           "name": "Brat animado",
-          "desc": "Crea una animación con texto",
+          "desc": "Brat animado WebP de 512 × 512; de 2 a 12 palabras",
           "path": "/imagecreator/brat-animated?text=",
           "status": "ready"
         },
@@ -549,6 +549,14 @@
           "name": "Sticker de WhatsApp",
           "desc": "Convierte una imagen PNG, JPEG o WebP estática a sticker WebP de 512 × 512, máximo 100 KiB",
           "path": "/imagecreator/sticker?fit=",
+          "status": "ready",
+          "params": {},
+          "method": "POST"
+        },
+        {
+          "name": "Sticker animado",
+          "desc": "Convierte GIF o WebP animado a WebP de 512 × 512; máximo 16 fotogramas y 6 segundos",
+          "path": "/imagecreator/sticker-animated?fit=",
           "status": "ready",
           "params": {},
           "method": "POST"

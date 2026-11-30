@@ -280,9 +280,10 @@
       "reason": "Provider, content rights, commercial terms or security not verified"
     },
     "/imagecreator/brat-animated": {
-      "class": "hold",
-      "provider": "Image Creator legacy provider",
-      "reason": "Provider, content rights, commercial terms or security not verified"
+      "class": "native",
+      "provider": "Sharp local",
+      "flag": "BOT_ANIMATION_ENABLED",
+      "reason": "Bounded local animation; requires bot creative engine"
     },
     "/imagecreator/sertifkat-tolol": {
       "class": "hold",
@@ -1129,6 +1130,12 @@
       "provider": "Sharp local",
       "flag": "BOT_CREATIVE_ENABLED",
       "reason": "Transforms user supplied static image with bounded local encoding"
+    },
+    "/imagecreator/sticker-animated": {
+      "class": "native",
+      "provider": "Sharp local",
+      "flag": "BOT_ANIMATION_ENABLED",
+      "reason": "Bounded local animation; requires bot creative engine"
     }
   }
 }
