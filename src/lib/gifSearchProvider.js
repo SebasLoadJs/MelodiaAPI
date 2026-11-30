@@ -12,8 +12,17 @@ const gifChain = createProviderChain({
   validate: value => Array.isArray(value) && value.length > 0
 })
 
+function isValidHttpsGifUrl(value) {
+  try {
+    const parsed = new URL(String(value || '').trim())
+    return parsed.protocol === 'https:' && !parsed.username && !parsed.password && /\.gif$/i.test(parsed.pathname)
+  } catch {
+    return false
+  }
+}
+
 function onlyGifFiles(items) {
-  return normalizeGifResults(items).filter(item => /\.gif(?:[?#]|$)/i.test(String(item.gif || '')))
+  return normalizeGifResults(items).filter(item => isValidHttpsGifUrl(item.gif))
 }
 
 function configuredSources() {
@@ -52,4 +61,4 @@ async function searchGifs(query, options = {}) {
   return result.value
 }
 
-module.exports = { searchGifs, gifChain, onlyGifFiles }
+module.exports = { searchGifs, gifChain, onlyGifFiles, isValidHttpsGifUrl }
