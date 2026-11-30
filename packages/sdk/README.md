@@ -69,6 +69,32 @@ const brat = await api.animatedBrat('hola mundo melodia')
 ```
 Requiere BOT_CREATIVE_ENABLED=1 y BOT_ANIMATION_ENABLED=1. GIF/WebP animado, 16 fotogramas, seis segundos, 8 megapíxeles acumulados y 500 KB de salida. No video ni metadatos de paquete; no recortes silenciosos de duración.
 
-### Identificación por ISRC
+### Identificación por ISRC, MBID y external IDs de anime
 
 `api.searchTracks('US-ABC-26-00001')` acepta un ISRC exacto con o sin guiones y sin distinguir mayúsculas. Devuelve todas las grabaciones coincidentes hasta `limit`, no una coincidencia aproximada por título. El ejemplo usa un identificador ilustrativo. Solo encuentra códigos presentes en el índice local importado; no identifica audio por sí solo.
+
+`api.searchTracks('mbid:12345678-1234-1234-1234-123456789abc')`, un UUID directo o una URL canónica de MusicBrainz (`recording`, `artist`, `release-group`) realizan búsqueda exacta por MBID en `searchTracks`, `searchArtists` y `searchAlbums` (requiere `LOCAL_CATALOG_ENABLED=1`).
+
+`api.searchOfflineAnime('mal:456')` o `api.searchOfflineAnime('anilist:123')` (también `anidb:`, `kitsu:` o URL canónica) resuelven el registro exacto en el índice offline de anime sin colisiones entre proveedores (requiere `ANIME_INDEX_ENABLED=1`, `ANIME_DERIVED_DB_URL` e índice reimportado).
+
+## Ejemplos rápidos para bots (operaciones habilitadas por defecto)
+
+Todos los ejemplos usan `process.env.MELODIA_API_KEY` (nunca incrustes claves reales en el código).
+
+### WhatsApp (Baileys) — Generar QR PNG
+```js
+const png = await api.qrCode('https://example.com')
+await sock.sendMessage(jid, { image: Buffer.from(png), caption: 'QR generado' })
+```
+
+### Discord.js — Extraer metadatos HTML
+```js
+const meta = await api.htmlMetadata({ html: '<title>Ejemplo</title><meta name="description" content="Bot">' })
+await interaction.reply(`Título: ${meta.title}`)
+```
+
+### Telegram (Telegraf / grammY) — Generar QR PNG
+```js
+const png = await api.qrCode('https://example.com')
+await ctx.replyWithPhoto({ source: Buffer.from(png) })
+```
